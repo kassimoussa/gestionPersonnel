@@ -18,14 +18,16 @@ compte et sont gérés par le service du personnel.
 - **Personnel** : fiche employé (état civil, coordonnées, photo), données sensibles protégées
   (pièce d'identité, CNSS, banque), dossier de pièces (contrat, diplôme, CV, certificat médical…)
   et historique disciplinaire et de carrière (avertissement, mise à pied, promotion, mutation,
-  formation…).
+  formation…). Une attestation de travail, numérotée et gardée au registre avec celles du congé,
+  se délivre depuis la fiche ou la liste des employés en poste.
 - **Structure** : départements hiérarchiques (Direction, Division, Département, Service) avec
   responsable, et organigramme exportable en PDF.
 - **Contrats** : CDI, CDD, stage, consultant, avec le salaire de base qui alimente la paie.
-- **Congés** : congé annuel, maladie, sans solde, événement familial. Le circuit suit le
-  document papier de l'agence : formulaire remis à l'employé, visa du chef, attestation et
-  récapitulatif, signature du directeur général qui acte le congé. Les pièces signées sont
-  conservées avec la demande. Les jours s'acquièrent chaque mois (2,5 jours, soit 30 par an), se
+- **Congés** : congé annuel, maladie, sans solde, événement familial. L'employé rapporte sa
+  lettre de demande visée par son chef ; le service du personnel la saisit, ce qui établit
+  l'attestation et son récapitulatif, puis enregistre la signature du directeur général qui acte
+  le congé. Les scans de la lettre et de l'attestation signée sont facultatifs, conservés avec
+  la demande s'ils sont joints. Les jours s'acquièrent chaque mois (2,5 jours, soit 30 par an), se
   décomptent en jours ouvrés (hors weekend et jours fériés) et se reportent d'une année sur l'autre.
 - **Présence** : import des événements de la pointeuse (CSV) et de son annuaire (xlsx), saisie
   manuelle (qui prévaut sur l'import), rapport d'assiduité (présent, retard, absence, congé, mise
@@ -37,7 +39,7 @@ compte et sont gérés par le service du personnel.
   les positions de directeur général et de manager découlent de l'organigramme. Voir
   [docs/roles-et-droits.md](docs/roles-et-droits.md).
 - **Paramètres** : nom, logo et couleurs de l'application, textes de la page de connexion,
-  coordonnées et en-tête des documents, signataire, Direction générale, temps de travail
+  coordonnées et en-tête des documents (avec sa traduction arabe), signataire, Direction générale, temps de travail
   (weekend, heure de début, tolérance de retard, jours de congé par mois) et ouverture de
   l'inscription publique (fermée par défaut).
 

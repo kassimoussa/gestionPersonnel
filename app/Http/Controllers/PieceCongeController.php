@@ -8,13 +8,13 @@ use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * Pièces signées conservées avec la demande de congé : le formulaire visé par le
- * chef et l'attestation signée par le directeur général.
+ * Pièces scannées, facultatives, conservées avec la demande de congé : la lettre
+ * visée par le chef et l'attestation signée par le directeur général.
  */
 class PieceCongeController extends Controller
 {
     private const PIECES = [
-        'formulaire' => ['formulaire_signe_path', 'formulaire_signe_nom', 'formulaire-vise.pdf'],
+        'formulaire' => ['formulaire_signe_path', 'formulaire_signe_nom', 'lettre-signee.pdf'],
         'attestation' => ['attestation_signee_path', 'attestation_signee_nom', 'attestation-signee.pdf'],
     ];
 

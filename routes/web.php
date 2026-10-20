@@ -1,14 +1,14 @@
 <?php
 
 use App\Http\Controllers\AttestationCongePdfController;
+use App\Http\Controllers\AttestationTravailPdfController;
 use App\Http\Controllers\BulletinPaiePdfController;
 use App\Http\Controllers\DocumentEmployeController;
-use App\Http\Controllers\FormulaireCongePdfController;
-use App\Http\Controllers\PieceCongeController;
-use App\Http\Controllers\RecapitulatifCongesPdfController;
 use App\Http\Controllers\OrganigrammePdfController;
+use App\Http\Controllers\PieceCongeController;
 use App\Http\Controllers\PieceEvenementEmployeController;
 use App\Http\Controllers\PieceJustificativeController;
+use App\Http\Controllers\RecapitulatifCongesPdfController;
 use App\Livewire\Comptes\Index as ComptesIndex;
 use App\Livewire\Conges\Personnel as CongesPersonnel;
 use App\Livewire\Contrat\Index as ContratIndex;
@@ -43,10 +43,10 @@ Route::middleware(['auth', 'verified', 'compte.actif'])->group(function () {
     Route::get('/employes/documents/{document}', DocumentEmployeController::class)->name('employes.document');
     Route::get('/employes/evenements/{evenement}/piece', PieceEvenementEmployeController::class)->name('employes.evenement.piece');
     Route::get('/employes/{employe}', EmployeFiche::class)->name('employes.fiche');
+    Route::get('/employes/attestations-travail/{attestation}', AttestationTravailPdfController::class)->name('employes.attestation-travail');
     Route::get('/contrats', ContratIndex::class)->name('contrats.index');
     Route::get('/conges/personnel', CongesPersonnel::class)->name('conges.personnel');
     Route::get('/conges/{conge}/attestation', AttestationCongePdfController::class)->name('conges.attestation');
-    Route::get('/conges/{conge}/formulaire', FormulaireCongePdfController::class)->name('conges.formulaire');
     Route::get('/conges/{conge}/recapitulatif', RecapitulatifCongesPdfController::class)->name('conges.recapitulatif');
     Route::get('/conges/{conge}/piece/{piece}', PieceCongeController::class)->name('conges.piece');
     Route::get('/presence/import', PresenceImport::class)->name('presence.import');

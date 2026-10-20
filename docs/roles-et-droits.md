@@ -21,9 +21,9 @@ Trois choses déterminent ce qu'un compte peut faire.
 | Personnel | `personnel.gerer` | Créer, modifier et désactiver une fiche |
 | Personnel | `personnel.donnees-sensibles` | Pièce d'identité, CNSS, banque |
 | Personnel | `contrats.gerer` | Contrats et salaires |
-| Congés | `conges.saisir-pour-autrui` | Ouvrir une demande et remettre le formulaire à un employé |
+| Congés | `conges.saisir-pour-autrui` | Saisir la demande de congé d'un employé |
 | Congés | `conges.valider` | Enregistrer la signature du directeur général, qui acte le congé |
-| Congés | `conges.attestation` | Enregistrer le visa du chef et établir l'attestation |
+| Congés | `conges.attestation` | Établir l'attestation (aussitôt à la saisie) et enregistrer la signature du directeur général |
 | Présence | `presence.consulter` | Rapport de présence |
 | Présence | `presence.saisir` | Saisie et correction des pointages |
 | Présence | `presence.importer` | Import du fichier de la pointeuse |
@@ -54,9 +54,9 @@ des départements et sa propre page de profil (nom, e-mail, mot de passe).
 | Ajouter ou retirer une pièce du dossier | non | non | oui | oui |
 | Voir le dossier disciplinaire (sanctions, mises à pied) | non | non | oui | oui |
 | Consigner une sanction ou un fait de carrière | non | non | oui | oui |
-| Ouvrir une demande de congé et remettre le formulaire | non | son équipe | tous | tous |
-| Conduire le circuit : visa, attestation, signature, refus | non | non | tous | tous |
-| Télécharger les pièces d'un congé (formulaire, attestation) | non | non | tous | tous |
+| Saisir une demande de congé | non | son équipe | tous | tous |
+| Conduire le circuit : attestation, signature, refus | non | non | tous | tous |
+| Télécharger les pièces d'un congé (lettre, attestation) | non | non | tous | tous |
 | Présence | non | son équipe | tous | tous |
 | Enregistrer une justification d'absence et sa pièce | non | son équipe | tous | tous |
 | Accepter ou refuser une justification | non | son équipe | tous | tous |
@@ -77,11 +77,13 @@ valider. C'est le sens du profil *Service du personnel*, qui donne `paie.prepare
 `paie.valider`.
 
 Les congés suivent le circuit papier de l'agence, conduit de bout en bout par le service du
-personnel : il ouvre la demande et remet le formulaire pré-rempli, l'employé le fait viser par son
-chef et le rapporte, le service enregistre le visa puis établit l'attestation et le récapitulatif,
-le directeur général signe, et l'enregistrement de cette signature acte le congé. Les pièces
-signées — formulaire visé, attestation signée — sont conservées avec la demande. Tant que le congé
-n'est pas acté, les jours sont réservés sans être décomptés.
+personnel : l'employé rédige sa lettre de demande, la fait viser par son chef et la rapporte, le
+service la saisit, ce qui établit aussitôt l'attestation et le récapitulatif, le directeur général
+signe, et l'enregistrement de cette signature acte le congé. Les scans de la lettre et de
+l'attestation signée sont facultatifs et conservés avec la demande s'ils sont joints. Un compte qui
+peut saisir une demande sans pouvoir établir l'attestation (un responsable d'unité) laisse la
+demande à « attestation à faire signer » sans numéro : le service du personnel l'établit ensuite.
+Tant que le congé n'est pas acté, les jours sont réservés sans être décomptés.
 
 ## Où c'est appliqué dans le code
 
@@ -98,8 +100,8 @@ n'est pas acté, les jours sont réservés sans être décomptés.
 | Présence | `app/Policies/PointagePolicy.php` |
 | Justificatifs d'absence | `app/Policies/JustificatifAbsencePolicy.php` (`creerPour`, `decider`, `voirLaPiece`, `retirer`) |
 | Congés | `app/Policies/CongePolicy.php` (`creerPour`, `conduire`, `enregistrerCommeAccorde`, `annuler`, `telechargerLesDocuments`) |
-| Étapes du circuit | `app/Enums/StatutConge.php`, `app/Models/Conge.php` (`enregistrerLeVisa`, `etablirAttestation…`, `acterPar`, `refuserPar`) |
-| Pièces du circuit | `app/Http/Controllers/FormulaireCongePdfController.php`, `RecapitulatifCongesPdfController.php`, `AttestationCongePdfController.php`, `PieceCongeController.php` |
+| Étapes du circuit | `app/Enums/StatutConge.php`, `app/Models/Conge.php` (`etablirAttestationPar`, `acterPar`, `refuserPar`) |
+| Pièces du circuit | `app/Http/Controllers/RecapitulatifCongesPdfController.php`, `AttestationCongePdfController.php`, `PieceCongeController.php` |
 | Décompte en jours ouvrés et date de reprise | `app/Services/Conges/CalculPeriodeConge.php`, `app/Services/CalculJoursOuvres.php` |
 | Périmètre d'un manager | `User::employesSupervises()` et `User::departementsSupervises()` |
 

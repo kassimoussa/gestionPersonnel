@@ -9,6 +9,7 @@ use App\Models\Employe;
 use App\Models\ParametresApplication;
 use App\Models\User;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
+use Illuminate\Support\Facades\View;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 
@@ -51,6 +52,22 @@ abstract class TestCase extends BaseTestCase
         $compte->syncPermissions(array_map(fn (Droit $droit) => $droit->value, $droits));
 
         return $compte;
+    }
+
+    /**
+     * Le PDF est produit à partir d'une vue : on capte les données que le contrôleur lui
+     * transmet pendant la requête et on en rend le HTML, pour lire ce que le document contient.
+     */
+    protected function htmlDuPdf(string $vue, string $url, User $compte): string
+    {
+        $donnees = [];
+        View::composer($vue, function ($vueCourante) use (&$donnees): void {
+            $donnees = $vueCourante->getData();
+        });
+
+        $this->actingAs($compte)->get($url)->assertOk();
+
+        return view($vue, $donnees)->render();
     }
 
     /**

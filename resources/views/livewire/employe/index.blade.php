@@ -310,6 +310,9 @@
                         <td class="actions">
                             <div class="actions-icones">
                                 <x-bouton-icone icone="identification" libelle="Ouvrir la fiche" :href="route('employes.fiche', $employe)" wire:navigate />
+                                @if($employe->actif)
+                                    <x-bouton-icone icone="document-text" libelle="Attestation de travail" wire:click="delivrerAttestationTravail({{ $employe->id }})" />
+                                @endif
                                 <x-bouton-icone icone="pencil-square" libelle="Modifier" wire:click="editer({{ $employe->id }})" />
                                 @if($employe->actif)
                                     <x-bouton-icone icone="x-mark" libelle="Désactiver" wire:click="basculerActivite({{ $employe->id }})" wire:confirm="Désactiver {{ $employe->nomComplet() }} ? Sa fiche et ses bulletins sont conservés, mais il sort de l'organigramme, de la présence et des prochaines paies." />

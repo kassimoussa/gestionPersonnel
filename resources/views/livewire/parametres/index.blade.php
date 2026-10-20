@@ -166,8 +166,14 @@
                     <div class="sm:col-span-2">
                         <label for="entete_documents" class="etiquette">En-tête officiel des documents</label>
                         <textarea id="entete_documents" wire:model="entete_documents" rows="4" class="champ" placeholder="Une ligne par ligne d'en-tête, ministère de tutelle compris"></textarea>
-                        <p class="mt-1 text-xs text-tertiaire">Repris en haut de l'attestation de congé, sous le logo.</p>
+                        <p class="mt-1 text-xs text-tertiaire">Repris en colonne de gauche de l'attestation de congé, avec le logo au centre.</p>
                         @error('entete_documents') <p class="erreur">{{ $message }}</p> @enderror
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label for="entete_documents_ar" class="etiquette">Traduction arabe de l'en-tête</label>
+                        <textarea id="entete_documents_ar" wire:model="entete_documents_ar" rows="4" dir="rtl" lang="ar" class="champ" placeholder="Une ligne par ligne, dans le même ordre que l'en-tête français"></textarea>
+                        <p class="mt-1 text-xs text-tertiaire">Imprimée en colonne de droite de l'attestation de congé. Laissez vide pour un en-tête en français seulement.</p>
+                        @error('entete_documents_ar') <p class="erreur">{{ $message }}</p> @enderror
                     </div>
                     <div>
                         <label for="signataire_nom" class="etiquette">Signataire des bulletins et attestations</label>
@@ -178,6 +184,11 @@
                         <label for="signataire_fonction" class="etiquette">Fonction du signataire</label>
                         <input id="signataire_fonction" type="text" wire:model="signataire_fonction" class="champ" placeholder="Ex : Directeur général">
                         @error('signataire_fonction') <p class="erreur">{{ $message }}</p> @enderror
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label for="signataire_fonction_ar" class="etiquette">Fonction du signataire en arabe</label>
+                        <input id="signataire_fonction_ar" type="text" wire:model="signataire_fonction_ar" dir="rtl" lang="ar" class="champ" placeholder="Vide : « المدير العام » si la fonction française est celle par défaut">
+                        @error('signataire_fonction_ar') <p class="erreur">{{ $message }}</p> @enderror
                     </div>
                     <div class="sm:col-span-2">
                         <label for="pied_page_documents" class="etiquette">Pied de page des documents</label>

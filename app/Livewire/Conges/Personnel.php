@@ -12,6 +12,7 @@ use App\Services\Conges\CalculPeriodeConge;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
@@ -21,10 +22,10 @@ use Livewire\WithPagination;
 use Throwable;
 
 /**
- * Congés du personnel : le service du personnel conduit tout le circuit. Il ouvre
- * la demande et remet le formulaire, classe le formulaire visé par le chef, établit
- * l'attestation et le récapitulatif pour la direction, puis enregistre la signature
- * du directeur général qui acte le congé.
+ * Congés du personnel : le service du personnel conduit tout le circuit. Il saisit
+ * la demande quand l'employé rapporte sa lettre visée par son chef, ce qui établit
+ * l'attestation et le récapitulatif pour la direction, puis il enregistre la
+ * signature du directeur général qui acte le congé.
  */
 #[Layout('layouts.app')]
 class Personnel extends Component
@@ -50,14 +51,11 @@ class Personnel extends Component
 
     public ?string $dateReprise = null;
 
-    /** Demande dont une étape est en cours de saisie. */
+    /** Scan facultatif de la lettre de demande visée par le chef. */
+    public $lettreSignee = null;
+
+    /** Demande dont la signature est en cours de saisie. */
     public ?int $etapeId = null;
-
-    public ?int $chefVisaId = null;
-
-    public string $dateVisa = '';
-
-    public $formulaireSigne = null;
 
     public string $dateSignature = '';
 
@@ -128,7 +126,6 @@ class Personnel extends Component
             'peutEnregistrerAccorde' => $utilisateur->can('enregistrerCommeAccorde', Conge::class),
             'etape' => $this->etapeId ? Conge::with('employe.departement.responsable')->find($this->etapeId) : null,
             'congeRefuse' => $this->refusId ? Conge::with('employe')->find($this->refusId) : null,
-            'chefsPossibles' => Employe::query()->where('actif', true)->orderBy('nom')->orderBy('prenom')->get(),
         ]);
     }
 
@@ -166,7 +163,8 @@ class Personnel extends Component
     }
 
     /**
-     * Étape 1 : ouvrir la demande et remettre le formulaire à l'employé.
+     * Étape 1 : saisir la demande que l'employé rapporte visée par son chef, puis
+     * établir aussitôt l'attestation si l'utilisateur en a le droit.
      */
     public function enregistrer(): void
     {
@@ -180,6 +178,9 @@ class Personnel extends Component
             'date_debut' => ['required', 'date'],
             'date_fin' => ['required', 'date', 'after_or_equal:date_debut'],
             'motif' => ['nullable', 'string', 'max:1000'],
+            'lettreSignee' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:2048'],
+        ], [
+            'lettreSignee.max' => 'La lettre ne doit pas dépasser 2 Mo.',
         ]);
 
         $employe = Employe::findOrFail($donnees['employe_id']);
@@ -215,70 +216,52 @@ class Personnel extends Component
             }
         }
 
-        $employe->conges()->create([
-            'type' => $type,
-            'date_debut' => $donnees['date_debut'],
-            'date_fin' => $donnees['date_fin'],
-            'nombre_jours' => $nombreJours,
-            'motif' => $donnees['motif'],
-            'statut' => $this->dejaAccorde ? StatutConge::Acte : StatutConge::FormulaireRemis,
-            'saisi_par_id' => $utilisateur->id,
-        ]);
+        $conge = DB::transaction(function () use ($employe, $type, $donnees, $nombreJours, $utilisateur): Conge {
+            $conge = $employe->conges()->create([
+                'type' => $type,
+                'date_debut' => $donnees['date_debut'],
+                'date_fin' => $donnees['date_fin'],
+                'nombre_jours' => $nombreJours,
+                'motif' => $donnees['motif'],
+                'statut' => $this->dejaAccorde ? StatutConge::Acte : StatutConge::AttestationASigner,
+                'saisi_par_id' => $utilisateur->id,
+                'formulaire_signe_path' => $this->lettreSignee?->store(Conge::DOSSIER, Conge::DISQUE),
+                'formulaire_signe_nom' => $this->lettreSignee?->getClientOriginalName(),
+            ]);
 
-        $message = $this->dejaAccorde
-            ? sprintf('Congé de %s enregistré comme déjà accordé.', $employe->nomComplet())
-            : sprintf('Demande ouverte pour %s : imprimez le formulaire et remettez-le-lui à faire viser.', $employe->nomComplet());
+            if (! $this->dejaAccorde && $utilisateur->peutEtablirAttestationConge()) {
+                $conge->etablirAttestationPar($utilisateur);
+            }
+
+            return $conge;
+        });
+
+        $message = match (true) {
+            $this->dejaAccorde => sprintf('Congé de %s enregistré comme déjà accordé.', $employe->nomComplet()),
+            $conge->attestationEtablie() => sprintf(
+                'Demande saisie pour %s. Attestation n° %s établie : imprimez-la avec le récapitulatif pour la signature du directeur général.',
+                $employe->nomComplet(),
+                $conge->referenceAttestation(),
+            ),
+            default => sprintf("Demande saisie pour %s : le service du personnel doit encore établir l'attestation.", $employe->nomComplet()),
+        };
 
         $this->reinitialiser();
         $this->information = $message;
     }
 
     /**
-     * Étape 2 : le formulaire visé par le chef revient au service du personnel.
-     */
-    public function ouvrirVisa(int $id): void
-    {
-        $conge = $this->congeConduit($id);
-
-        $this->reinitialiser();
-        $this->etapeId = $conge->id;
-        $this->chefVisaId = $conge->employe?->departement?->responsable_id;
-        $this->dateVisa = now()->toDateString();
-    }
-
-    public function enregistrerVisa(): void
-    {
-        $conge = $this->congeConduit($this->etapeId);
-
-        $donnees = $this->validate([
-            'chefVisaId' => ['required', Rule::exists('employes', 'id')],
-            'dateVisa' => ['required', 'date', 'before_or_equal:today'],
-            'formulaireSigne' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:2048'],
-        ], [
-            'chefVisaId.required' => 'Indiquez le chef qui a visé le formulaire.',
-            'formulaireSigne.required' => 'Joignez le formulaire signé par le chef.',
-            'formulaireSigne.max' => 'Le formulaire ne doit pas dépasser 2 Mo.',
-        ]);
-
-        $conge->enregistrerLeVisa(
-            Employe::findOrFail($donnees['chefVisaId']),
-            CarbonImmutable::parse($donnees['dateVisa']),
-            $this->formulaireSigne->store(Conge::DOSSIER, Conge::DISQUE),
-            $this->formulaireSigne->getClientOriginalName(),
-        );
-
-        $this->reinitialiser();
-        $this->information = "Formulaire visé enregistré : établissez l'attestation et le récapitulatif.";
-    }
-
-    /**
-     * Étape 3 : l'attestation est établie et numérotée pour la signature du DG.
+     * Attestation d'une demande saisie par un compte qui ne pouvait pas l'établir.
      */
     public function etablirAttestation(int $id): void
     {
         $conge = $this->congeConduit($id);
 
-        abort_unless($conge->statut === StatutConge::ViseParLeChef, 403, 'Le formulaire visé doit être enregistré avant.');
+        abort_unless(
+            $conge->statut === StatutConge::AttestationASigner && ! $conge->attestationEtablie(),
+            403,
+            "L'attestation est déjà établie ou la demande est close.",
+        );
 
         $conge->etablirAttestationPar(auth()->user());
 
@@ -289,11 +272,13 @@ class Personnel extends Component
     }
 
     /**
-     * Étape 4 : la signature du directeur général acte le congé.
+     * Étape 2 : la signature du directeur général acte le congé.
      */
     public function ouvrirSignature(int $id): void
     {
         $conge = $this->congeConduit($id);
+
+        abort_unless($conge->attestationEtablie(), 403, "L'attestation doit être établie avant d'enregistrer la signature.");
 
         $this->reinitialiser();
         $this->etapeId = $conge->id;
@@ -306,17 +291,16 @@ class Personnel extends Component
 
         $donnees = $this->validate([
             'dateSignature' => ['required', 'date', 'before_or_equal:today'],
-            'attestationSignee' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:2048'],
+            'attestationSignee' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:2048'],
         ], [
-            'attestationSignee.required' => "Joignez l'attestation signée par le directeur général.",
             'attestationSignee.max' => "L'attestation ne doit pas dépasser 2 Mo.",
         ]);
 
         $conge->acterPar(
             auth()->user(),
             CarbonImmutable::parse($donnees['dateSignature']),
-            $this->attestationSignee->store(Conge::DOSSIER, Conge::DISQUE),
-            $this->attestationSignee->getClientOriginalName(),
+            $this->attestationSignee?->store(Conge::DOSSIER, Conge::DISQUE),
+            $this->attestationSignee?->getClientOriginalName(),
         );
 
         $this->reinitialiser();
@@ -420,7 +404,7 @@ class Personnel extends Component
     {
         $this->reset([
             'formulaireOuvert', 'employe_id', 'type', 'date_debut', 'date_fin', 'motif', 'dejaAccorde',
-            'nombreJours', 'dateReprise', 'etapeId', 'chefVisaId', 'dateVisa', 'formulaireSigne',
+            'nombreJours', 'dateReprise', 'lettreSignee', 'etapeId',
             'dateSignature', 'attestationSignee', 'refusId', 'motifRefus', 'rechercheEmploye',
         ]);
         $this->resetValidation();

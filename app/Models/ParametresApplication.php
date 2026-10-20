@@ -21,6 +21,10 @@ class ParametresApplication extends Model
 
     public const NOM_DEFAUT = 'ANEFIP';
 
+    public const SIGNATAIRE_FONCTION_DEFAUT = 'Directeur Général';
+
+    public const SIGNATAIRE_FONCTION_ARABE_DEFAUT = 'المدير العام';
+
     /** Bleu ANEFIP (charte graphique) : actions principales, lien actif, focus. */
     public const COULEUR_ACCENT_DEFAUT = '#1C3C8F';
 
@@ -37,7 +41,8 @@ class ParametresApplication extends Model
         'nom_legal_entreprise', 'adresse_entreprise', 'telephone_entreprise', 'email_entreprise',
         'direction_generale_id',
         'jours_weekend', 'heure_debut_travail', 'tolerance_retard_minutes', 'jours_conge_par_mois',
-        'pied_page_documents', 'entete_documents', 'signataire_nom', 'signataire_fonction',
+        'pied_page_documents', 'entete_documents', 'entete_documents_ar', 'signataire_nom', 'signataire_fonction',
+        'signataire_fonction_ar',
     ];
 
     protected $casts = [
@@ -180,11 +185,88 @@ class ParametresApplication extends Model
     }
 
     /**
+     * Lignes de l'en-tête officiel, en français : à défaut, le nom imprimé sur les documents.
+     *
+     * @return string[]
+     */
+    public function lignesEnteteDocuments(): array
+    {
+        return self::lignes($this->entete_documents ?: $this->nomPourDocuments());
+    }
+
+    /**
+     * Lignes de la traduction arabe de l'en-tête officiel, vides si elle n'est pas renseignée.
+     *
+     * @return string[]
+     */
+    public function lignesEnteteDocumentsArabes(): array
+    {
+        return self::lignes($this->entete_documents_ar);
+    }
+
+    /**
+     * Signataire des attestations : le nom saisi dans les paramètres, à défaut le
+     * responsable de la Direction générale de l'organigramme.
+     */
+    public function signataireNom(): ?string
+    {
+        return $this->signataire_nom ?: $this->directionGenerale?->responsable?->nomComplet();
+    }
+
+    public function signataireFonction(): string
+    {
+        return $this->signataire_fonction ?: self::SIGNATAIRE_FONCTION_DEFAUT;
+    }
+
+    /**
+     * Fonction du signataire en arabe. La traduction par défaut ne vaut que pour la fonction
+     * par défaut : une fonction personnalisée sans traduction saisie n'en a pas.
+     */
+    public function signataireFonctionArabe(): ?string
+    {
+        if ($this->signataire_fonction_ar) {
+            return $this->signataire_fonction_ar;
+        }
+
+        return $this->signataire_fonction ? null : self::SIGNATAIRE_FONCTION_ARABE_DEFAUT;
+    }
+
+    /**
+     * @return string[]
+     */
+    private static function lignes(?string $texte): array
+    {
+        $lignes = array_map('trim', preg_split('/\r\n|\r|\n/', (string) $texte));
+
+        return array_values(array_filter($lignes, fn (string $ligne) => $ligne !== ''));
+    }
+
+    /**
+     * Marque ANEFIP livrée avec l'application, en aplats : dompdf ne rend pas les dégradés
+     * du logo affiché à l'écran. Sert de repli quand aucun logo n'est téléversé.
+     */
+    public function marqueParDefautDataUri(): string
+    {
+        return 'data:image/svg+xml;base64,'.base64_encode((string) file_get_contents(public_path('images/logo-anefip-pdf.svg')));
+    }
+
+    /**
      * Nom imprimé sur les documents : le nom légal s'il est renseigné, sinon le nom de l'application.
      */
     public function nomPourDocuments(): string
     {
         return $this->nom_legal_entreprise ?: $this->nom_application;
+    }
+
+    /**
+     * Nom de l'organisme tel qu'il suit « de » ou « à » dans une phrase : « l'ANEFIP » devant
+     * une voyelle. Devant une consonne l'article ne se devine pas, le nom reste tel quel.
+     */
+    public function nomPourDocumentsAvecArticle(): string
+    {
+        $nom = $this->nomPourDocuments();
+
+        return preg_match('/^[aeiouyàâäéèêëîïôöùûüœ]/iu', $nom) === 1 ? "l'{$nom}" : $nom;
     }
 
     public function aCoordonneesEntreprise(): bool

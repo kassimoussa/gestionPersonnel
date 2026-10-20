@@ -183,4 +183,26 @@ class FicheEmployeTest extends TestCase
             ->test(EmployeIndex::class)
             ->assertSeeHtml(route('employes.fiche', $this->employe));
     }
+
+    public function test_le_bouton_d_attestation_de_travail_est_propose_a_ceux_qui_gerent_le_personnel(): void
+    {
+        Livewire::actingAs($this->creerCompteRh())
+            ->test(Fiche::class, ['employe' => $this->employe])
+            ->assertSee('Attestation de travail')
+            ->assertSeeHtml('delivrerAttestationTravail');
+
+        // Le responsable de l'unité ouvre la fiche de son équipe sans pouvoir l'éditer.
+        $chef = Employe::factory()->create();
+        Departement::factory()->create(['responsable_id' => $chef->id])->employes()->save($this->employe);
+
+        Livewire::actingAs(User::factory()->create(['employe_id' => $chef->id]))
+            ->test(Fiche::class, ['employe' => $this->employe])
+            ->assertDontSee('Attestation de travail');
+
+        $this->employe->update(['actif' => false]);
+
+        Livewire::actingAs($this->creerCompteRh())
+            ->test(Fiche::class, ['employe' => $this->employe])
+            ->assertDontSee('Attestation de travail');
+    }
 }

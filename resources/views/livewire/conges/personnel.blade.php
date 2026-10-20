@@ -1,5 +1,5 @@
 @use('App\Enums\StatutConge')
-<x-page titre="Congés du personnel" sous-titre="Le circuit complet : formulaire remis à l'employé, visa du chef, attestation et récapitulatif pour la direction, signature du directeur général.">
+<x-page titre="Congés du personnel" sous-titre="La demande est saisie quand l'employé rapporte sa lettre visée par son chef : l'attestation est établie aussitôt, puis signée par le directeur général.">
     <x-slot name="actions">
         <div class="w-full sm:w-52">
             <select wire:model.live="filtreStatut" class="champ" aria-label="Filtrer par étape">
@@ -17,7 +17,7 @@
                 @endforeach
             </select>
         </div>
-        <button wire:click="nouveau" class="bouton-principal w-full sm:w-auto"><x-icone nom="plus" class="h-4 w-4" />Ouvrir une demande</button>
+        <button wire:click="nouveau" class="bouton-principal w-full sm:w-auto"><x-icone nom="plus" class="h-4 w-4" />Saisir une demande</button>
     </x-slot>
 
     @if($information)
@@ -25,7 +25,7 @@
     @endif
 
     @if($formulaireOuvert)
-        <x-modale contexte="Congés du personnel" titre="Ouvrir une demande de congé" sous-titre="L'employé vient chercher son formulaire : renseignez la période, imprimez le formulaire et remettez-le-lui à faire viser." largeur="lg">
+        <x-modale contexte="Congés du personnel" titre="Saisir une demande de congé" sous-titre="L'employé rapporte sa lettre de demande visée par son chef : renseignez-la pour établir l'attestation." largeur="lg">
             <form wire:submit="enregistrer">
                 <div class="modale-corps">
                     <x-section-formulaire titre="Employé" description="Cherchez par nom, matricule ou numéro de pointeuse. Seuls les employés actifs de votre périmètre sont proposés.">
@@ -88,11 +88,20 @@
                         </div>
                     </x-section-formulaire>
 
-                    <x-section-formulaire titre="Motif et circuit" description="Le motif figure sur le formulaire remis à l'employé.">
+                    <x-section-formulaire titre="Motif et lettre" description="Le motif est conservé avec la demande. Le scan de la lettre signée par le chef est facultatif.">
                         <div class="sm:col-span-6">
                             <label for="conge-motif" class="etiquette">Motif</label>
                             <textarea id="conge-motif" wire:model="motif" rows="3" class="champ" placeholder="Facultatif"></textarea>
                             @error('motif') <p class="erreur">{{ $message }}</p> @enderror
+                        </div>
+                        <div class="sm:col-span-6">
+                            <input id="conge-lettre" type="file" wire:model="lettreSignee" accept=".pdf,image/*" class="sr-only">
+                            <label for="conge-lettre" class="zone-fichier">
+                                <x-icone nom="document-arrow-up" class="h-6 w-6 text-tertiaire" />
+                                <span class="text-sm font-medium text-ink">{{ $lettreSignee ? $lettreSignee->getClientOriginalName() : 'Joindre la lettre signée par le chef (facultatif)' }}</span>
+                                <span class="text-xs text-tertiaire">PDF ou image, 2 Mo maximum. <span wire:loading wire:target="lettreSignee">Envoi en cours…</span></span>
+                            </label>
+                            @error('lettreSignee') <p class="erreur">{{ $message }}</p> @enderror
                         </div>
                         @if($peutEnregistrerAccorde)
                             <div class="sm:col-span-6">
@@ -109,66 +118,19 @@
                     <p class="text-sm text-tertiaire">* Champs obligatoires</p>
                     <div class="modale-pied-actions">
                         <button type="button" wire:click="annuler" class="bouton-secondaire">Annuler</button>
-                        <button type="submit" class="bouton-principal">{{ $dejaAccorde ? 'Enregistrer le congé' : 'Ouvrir la demande' }}</button>
+                        <button type="submit" class="bouton-principal" wire:loading.attr="disabled" wire:target="enregistrer, lettreSignee">{{ $dejaAccorde ? 'Enregistrer le congé' : "Saisir et établir l'attestation" }}</button>
                     </div>
                 </div>
             </form>
         </x-modale>
     @endif
 
-    {{-- Étape 2 : le formulaire visé revient --}}
-    @if($etape && $etape->statut === StatutConge::FormulaireRemis)
-        <x-modale contexte="Congés du personnel" titre="Enregistrer le formulaire visé" :sous-titre="'Demande de '.$etape->employe?->nomComplet().' du '.$etape->date_debut->format('d/m/Y').' au '.$etape->date_fin->format('d/m/Y').'.'" fermer="annulerEtape" largeur="md">
-            <form wire:submit="enregistrerVisa">
-                <div class="modale-corps">
-                    <x-section-formulaire titre="Visa du chef" description="Le chef a signé le formulaire que l'employé rapporte au service du personnel.">
-                        <div class="sm:col-span-4">
-                            <label for="visa-chef" class="etiquette">Chef ayant visé *</label>
-                            <div class="champ-icone">
-                                <x-icone nom="user" />
-                                <select id="visa-chef" wire:model="chefVisaId" class="champ">
-                                    <option value="">Sélectionner...</option>
-                                    @foreach($chefsPossibles as $chef)
-                                        <option value="{{ $chef->id }}">{{ $chef->nomComplet() }}</option>
-                                    @endforeach
-                                </select>
-                            </div>
-                            <p class="aide">Pré-rempli avec le responsable de l'unité de l'employé.</p>
-                            @error('chefVisaId') <p class="erreur">{{ $message }}</p> @enderror
-                        </div>
-                        <div class="sm:col-span-2">
-                            <label for="visa-date" class="etiquette">Date du visa *</label>
-                            <input id="visa-date" type="date" wire:model="dateVisa" max="{{ now()->toDateString() }}" class="champ">
-                            @error('dateVisa') <p class="erreur">{{ $message }}</p> @enderror
-                        </div>
-                        <div class="sm:col-span-6">
-                            <input id="visa-piece" type="file" wire:model="formulaireSigne" accept=".pdf,image/*" class="sr-only">
-                            <label for="visa-piece" class="zone-fichier">
-                                <x-icone nom="document-arrow-up" class="h-6 w-6 text-tertiaire" />
-                                <span class="text-sm font-medium text-ink">{{ $formulaireSigne ? $formulaireSigne->getClientOriginalName() : 'Joindre le formulaire signé *' }}</span>
-                                <span class="text-xs text-tertiaire">PDF ou image, 2 Mo maximum. <span wire:loading wire:target="formulaireSigne">Envoi en cours…</span></span>
-                            </label>
-                            @error('formulaireSigne') <p class="erreur">{{ $message }}</p> @enderror
-                        </div>
-                    </x-section-formulaire>
-                </div>
-                <div class="modale-pied">
-                    <p class="text-sm text-tertiaire">* Champs obligatoires</p>
-                    <div class="modale-pied-actions">
-                        <button type="button" wire:click="annulerEtape" class="bouton-secondaire">Annuler</button>
-                        <button type="submit" class="bouton-principal" wire:loading.attr="disabled" wire:target="enregistrerVisa, formulaireSigne">Enregistrer le visa</button>
-                    </div>
-                </div>
-            </form>
-        </x-modale>
-    @endif
-
-    {{-- Étape 4 : l'attestation revient signée --}}
+    {{-- Étape 2 : l'attestation revient signée --}}
     @if($etape && $etape->statut === StatutConge::AttestationASigner)
         <x-modale contexte="Congés du personnel" titre="Enregistrer la signature du directeur général" :sous-titre="'Attestation n° '.$etape->referenceAttestation().' — '.$etape->employe?->nomComplet().'.'" fermer="annulerEtape" largeur="md">
             <form wire:submit="enregistrerSignature">
                 <div class="modale-corps">
-                    <x-section-formulaire titre="Attestation signée" description="Une fois la signature enregistrée, le congé est acté et le solde de l'employé décompté.">
+                    <x-section-formulaire titre="Attestation signée" description="Une fois la signature enregistrée, le congé est acté et le solde de l'employé décompté. Le scan de l'attestation signée est facultatif.">
                         <div class="sm:col-span-3">
                             <label for="signature-date" class="etiquette">Date de signature *</label>
                             <input id="signature-date" type="date" wire:model="dateSignature" max="{{ now()->toDateString() }}" class="champ">
@@ -178,7 +140,7 @@
                             <input id="signature-piece" type="file" wire:model="attestationSignee" accept=".pdf,image/*" class="sr-only">
                             <label for="signature-piece" class="zone-fichier">
                                 <x-icone nom="document-arrow-up" class="h-6 w-6 text-tertiaire" />
-                                <span class="text-sm font-medium text-ink">{{ $attestationSignee ? $attestationSignee->getClientOriginalName() : "Joindre l'attestation signée *" }}</span>
+                                <span class="text-sm font-medium text-ink">{{ $attestationSignee ? $attestationSignee->getClientOriginalName() : "Joindre l'attestation signée (facultatif)" }}</span>
                                 <span class="text-xs text-tertiaire">PDF ou image, 2 Mo maximum. <span wire:loading wire:target="attestationSignee">Envoi en cours…</span></span>
                             </label>
                             @error('attestationSignee') <p class="erreur">{{ $message }}</p> @enderror
@@ -259,7 +221,7 @@
                         <td>
                             <x-badge variante="neutre" :point="false">{{ $conge->type->libelle() }}</x-badge>
                             @if($conge->saisiPar)
-                                <span class="sous-ligne">ouverte par {{ $conge->saisiPar->name }}</span>
+                                <span class="sous-ligne">saisie par {{ $conge->saisiPar->name }}</span>
                             @endif
                         </td>
                         <td class="secondaire whitespace-nowrap">
@@ -284,9 +246,8 @@
                         </td>
                         <td>
                             <div class="actions-icones justify-start">
-                                <x-bouton-icone icone="document-text" libelle="Formulaire de demande" :href="route('conges.formulaire', $conge)" />
                                 @if($conge->formulaireSigneRecu())
-                                    <x-bouton-icone icone="check-badge" libelle="Formulaire visé par le chef" variante="succes" :href="route('conges.piece', [$conge, 'formulaire'])" />
+                                    <x-bouton-icone icone="check-badge" libelle="Lettre de demande visée par le chef" variante="succes" :href="route('conges.piece', [$conge, 'formulaire'])" />
                                 @endif
                                 @if($conge->attestationEtablie())
                                     <x-bouton-icone icone="document-duplicate" libelle="Attestation de congé" variante="accent" :href="route('conges.attestation', $conge)" />
@@ -299,12 +260,12 @@
                         </td>
                         <td class="actions">
                             <div class="actions-icones gap-2">
-                                @if($conge->statut === StatutConge::FormulaireRemis)
-                                    <button wire:click="ouvrirVisa({{ $conge->id }})" class="bouton-lien">Visa reçu</button>
-                                @elseif($conge->statut === StatutConge::ViseParLeChef)
-                                    <button wire:click="etablirAttestation({{ $conge->id }})" class="bouton-lien-principal">Établir l'attestation</button>
-                                @elseif($conge->statut === StatutConge::AttestationASigner)
-                                    <button wire:click="ouvrirSignature({{ $conge->id }})" class="bouton-lien-principal">Signature reçue</button>
+                                @if($conge->statut === StatutConge::AttestationASigner)
+                                    @if($conge->attestationEtablie())
+                                        <button wire:click="ouvrirSignature({{ $conge->id }})" class="bouton-lien-principal">Signature reçue</button>
+                                    @else
+                                        <button wire:click="etablirAttestation({{ $conge->id }})" class="bouton-lien-principal">Établir l'attestation</button>
+                                    @endif
                                 @endif
                                 @if($conge->estEnCours())
                                     <x-bouton-icone icone="x-mark" libelle="Refuser la demande" variante="danger" wire:click="refuser({{ $conge->id }})" />

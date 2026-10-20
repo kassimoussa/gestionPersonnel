@@ -35,6 +35,15 @@ class EmployePolicy
     }
 
     /**
+     * Délivrer une attestation de travail : les comptes qui gèrent le personnel, pour un employé
+     * en poste. L'application ne garde pas de date de départ à attester.
+     */
+    public function delivrerAttestationTravail(User $user, Employe $employe): bool
+    {
+        return $user->peutGererPersonnel() && $employe->actif;
+    }
+
+    /**
      * Ouvrir la fiche détaillée d'un employé : les comptes du service, pour les
      * agents de leur périmètre.
      */

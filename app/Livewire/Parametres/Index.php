@@ -66,11 +66,15 @@ class Index extends Component
 
     public ?string $entete_documents = '';
 
+    public ?string $entete_documents_ar = '';
+
     public ?string $pied_page_documents = '';
 
     public ?string $signataire_nom = '';
 
     public ?string $signataire_fonction = '';
+
+    public ?string $signataire_fonction_ar = '';
 
     public ?string $information = null;
 
@@ -92,7 +96,7 @@ class Index extends Component
         $this->tolerance_retard_minutes = (string) $parametres->toleranceRetardMinutes();
         $this->jours_conge_par_mois = (string) $parametres->joursCongeParMois();
 
-        foreach (['nom_legal_entreprise', 'adresse_entreprise', 'telephone_entreprise', 'email_entreprise', 'entete_documents', 'pied_page_documents', 'signataire_nom', 'signataire_fonction'] as $champ) {
+        foreach (['nom_legal_entreprise', 'adresse_entreprise', 'telephone_entreprise', 'email_entreprise', 'entete_documents', 'entete_documents_ar', 'pied_page_documents', 'signataire_nom', 'signataire_fonction', 'signataire_fonction_ar'] as $champ) {
             $this->{$champ} = $parametres->{$champ} ?? '';
         }
     }
@@ -119,7 +123,7 @@ class Index extends Component
     {
         $this->autoriser();
 
-        foreach (['titre_connexion', 'texte_connexion', 'nom_legal_entreprise', 'adresse_entreprise', 'telephone_entreprise', 'email_entreprise', 'entete_documents', 'pied_page_documents', 'signataire_nom', 'signataire_fonction'] as $champ) {
+        foreach (['titre_connexion', 'texte_connexion', 'nom_legal_entreprise', 'adresse_entreprise', 'telephone_entreprise', 'email_entreprise', 'entete_documents', 'entete_documents_ar', 'pied_page_documents', 'signataire_nom', 'signataire_fonction', 'signataire_fonction_ar'] as $champ) {
             $this->{$champ} = trim((string) $this->{$champ}) ?: null;
         }
         $this->direction_generale_id = $this->direction_generale_id ?: null;
@@ -143,9 +147,11 @@ class Index extends Component
             'telephone_entreprise' => ['nullable', 'string', 'max:50'],
             'email_entreprise' => ['nullable', 'email', 'max:150'],
             'entete_documents' => ['nullable', 'string', 'max:500'],
+            'entete_documents_ar' => ['nullable', 'string', 'max:500'],
             'pied_page_documents' => ['nullable', 'string', 'max:500'],
             'signataire_nom' => ['nullable', 'string', 'max:150'],
             'signataire_fonction' => ['nullable', 'string', 'max:150'],
+            'signataire_fonction_ar' => ['nullable', 'string', 'max:150'],
         ], [
             'couleur_accent.regex' => 'La couleur doit être au format hexadécimal, par exemple #1C3C8F.',
             'couleur_accent_secondaire.regex' => 'La couleur doit être au format hexadécimal, par exemple #6B3F9E.',

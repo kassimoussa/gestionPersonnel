@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\StatutConge;
 use App\Enums\TypeConge;
 use App\Models\Conge;
 use App\Models\ParametresApplication;
@@ -12,8 +13,8 @@ use Illuminate\Support\Str;
 
 /**
  * Récapitulatif des congés d'un employé, joint à l'attestation présentée à la
- * signature du directeur général : droits acquis, report, congés déjà pris et
- * solde restant après la demande en cours.
+ * signature du directeur général : son solde de congé restant et les congés
+ * annuels qu'il a pris dans l'année de la demande.
  */
 class RecapitulatifCongesPdfController extends Controller
 {
@@ -30,20 +31,16 @@ class RecapitulatifCongesPdfController extends Controller
             'employe' => $employe,
             'annee' => $annee,
             'parametres' => ParametresApplication::courants(),
-            'solde' => [
-                'reporte' => $employe?->joursCongeReportes($annee) ?? 0.0,
-                'acquis' => $employe?->joursCongeAcquis($annee) ?? 0.0,
-                'pris' => $employe?->joursCongeAnnuelApprouves($annee, true) ?? 0.0,
-                'restant' => $employe?->soldeCongeRestant($annee) ?? 0.0,
-                'disponible' => $employe?->soldeCongeDisponible($annee) ?? 0.0,
-            ],
-            'historique' => $employe
+            'soldeRestant' => $employe?->soldeCongeRestant($annee) ?? 0.0,
+            'congesPris' => $employe
                 ? $employe->conges()
                     ->where('type', TypeConge::CongeAnnuel)
-                    ->orderByDesc('date_debut')
-                    ->limit(15)
+                    ->where('statut', StatutConge::Acte)
+                    ->whereYear('date_debut', $annee)
+                    ->orderBy('date_debut')
                     ->get()
                 : collect(),
+            'totalPris' => $employe?->joursCongeAnnuelApprouves($annee) ?? 0.0,
             'genereLe' => now(),
         ])->setPaper('a4', 'portrait');
 

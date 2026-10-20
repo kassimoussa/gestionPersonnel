@@ -212,4 +212,16 @@ class EmployesTest extends TestCase
         $this->assertNull($existant->fresh()->matricule_pointeuse);
         $this->assertNull($existant->fresh()->matricule);
     }
+
+    public function test_la_liste_propose_l_attestation_de_travail_des_employes_actifs_seulement(): void
+    {
+        $actif = Employe::factory()->create(['actif' => true]);
+        $inactif = Employe::factory()->create(['actif' => false]);
+
+        Livewire::actingAs($this->creerCompteRh())
+            ->test(Index::class)
+            ->set('filtreStatut', 'tous')
+            ->assertSeeHtml("delivrerAttestationTravail({$actif->id})")
+            ->assertDontSeeHtml("delivrerAttestationTravail({$inactif->id})");
+    }
 }

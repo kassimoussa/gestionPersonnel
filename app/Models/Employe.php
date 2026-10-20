@@ -103,6 +103,14 @@ class Employe extends Model
         return $this->hasMany(Conge::class);
     }
 
+    /**
+     * Attestations de travail délivrées à l'employé, avec leur numéro.
+     */
+    public function attestationsTravail(): HasMany
+    {
+        return $this->hasMany(AttestationTravail::class);
+    }
+
     public function soldesCongesAnnuels(): HasMany
     {
         return $this->hasMany(SoldeCongeAnnuel::class);
@@ -139,6 +147,14 @@ class Employe extends Model
             'M' => 'Monsieur',
             default => null,
         };
+    }
+
+    /**
+     * « de » ou « d' » selon l'initiale du poste : « en qualité de Comptable », « en qualité d'Agent ».
+     */
+    public function prepositionDuPoste(): string
+    {
+        return preg_match('/^[aeiouyàâäéèêëîïôöùûüœ]/iu', (string) $this->poste) === 1 ? "d'" : 'de ';
     }
 
     public function nomComplet(): string

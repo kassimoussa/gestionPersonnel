@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\StatutConge;
+use App\Enums\TypeConge;
 use App\Livewire\Conges\Personnel;
 use App\Models\Conge;
 use App\Models\Departement;
@@ -18,8 +19,9 @@ use Livewire\Livewire;
 use Tests\TestCase;
 
 /**
- * Circuit complet du congé, conduit par le service du personnel : formulaire remis,
- * visa du chef, attestation établie, signature du directeur général, congé acté.
+ * Circuit du congé, conduit par le service du personnel : la demande est saisie
+ * quand l'employé rapporte sa lettre visée par son chef, l'attestation est établie
+ * aussitôt, puis la signature du directeur général acte le congé.
  */
 class CongesPersonnelTest extends TestCase
 {
@@ -53,8 +55,9 @@ class CongesPersonnelTest extends TestCase
         $this->actingAs($compte)->get('/conges/personnel')->assertForbidden();
     }
 
-    public function test_le_rh_ouvre_la_demande_et_remet_le_formulaire(): void
+    public function test_le_rh_saisit_la_demande_et_l_attestation_est_etablie_aussitot(): void
     {
+        ParametresApplication::courants()->update(['nom_application' => 'ANEFIP']);
         $rh = $this->creerCompteRh();
 
         $this->actingAs($rh)->get('/conges/personnel')->assertOk()->assertSeeLivewire(Personnel::class);
@@ -69,62 +72,127 @@ class CongesPersonnelTest extends TestCase
             ->set('motif', 'Congé annuel')
             ->call('enregistrer')
             ->assertHasNoErrors()
-            ->assertSee('imprimez le formulaire');
+            ->assertSee('Attestation n° 1/ANEFIP');
 
         $conge = Conge::sole();
-        $this->assertSame(StatutConge::FormulaireRemis, $conge->statut);
+        $this->assertSame(StatutConge::AttestationASigner, $conge->statut);
         $this->assertSame($rh->id, $conge->saisi_par_id);
+        $this->assertSame(1, $conge->numero_attestation);
+        $this->assertSame($rh->id, $conge->attestation_par_id);
         // Deux semaines posées, quatre journées de weekend non décomptées.
         $this->assertEquals(10, $conge->nombre_jours);
 
-        // Le formulaire pré-rempli est téléchargeable dès l'ouverture.
-        $this->actingAs($rh)->get(route('conges.formulaire', $conge))
+        // L'attestation et son récapitulatif sont téléchargeables dès la saisie.
+        $this->actingAs($rh)->get(route('conges.attestation', $conge))->assertOk();
+        $this->actingAs($rh)->get(route('conges.recapitulatif', $conge))
             ->assertOk()
             ->assertHeader('content-type', 'application/pdf');
     }
 
-    public function test_le_circuit_complet_acte_le_conge_et_decompte_le_solde(): void
+    public function test_le_scan_de_la_lettre_signee_est_facultatif_a_la_saisie(): void
     {
         Storage::fake(Conge::DISQUE);
-        ParametresApplication::courants()->update(['nom_application' => 'ANEFIP']);
         $rh = $this->creerCompteRh();
-        $conge = Conge::factory()->for($this->employe)->create([
-            'date_debut' => '2026-09-13', 'date_fin' => '2026-09-17', 'nombre_jours' => 5,
-        ]);
+
+        $composant = Livewire::actingAs($rh)->test(Personnel::class);
+
+        $composant->call('nouveau')
+            ->set('employe_id', $this->employe->id)
+            ->set('date_debut', '2026-09-13')
+            ->set('date_fin', '2026-09-17')
+            ->call('enregistrer')
+            ->assertHasNoErrors();
+
+        $this->assertFalse(Conge::sole()->formulaireSigneRecu());
+
+        $composant->call('nouveau')
+            ->set('employe_id', $this->employe->id)
+            ->set('date_debut', '2026-09-20')
+            ->set('date_fin', '2026-09-24')
+            ->set('lettreSignee', UploadedFile::fake()->create('lettre.pdf', 40, 'application/pdf'))
+            ->call('enregistrer')
+            ->assertHasNoErrors();
+
+        $avecLettre = Conge::orderByDesc('id')->first();
+        $this->assertTrue($avecLettre->formulaireSigneRecu());
+        Storage::disk(Conge::DISQUE)->assertExists($avecLettre->formulaire_signe_path);
+        $this->actingAs($rh)->get(route('conges.piece', [$avecLettre, 'formulaire']))
+            ->assertOk()
+            ->assertDownload('lettre.pdf');
+    }
+
+    public function test_la_lettre_signee_doit_etre_un_pdf_ou_une_image(): void
+    {
+        Livewire::actingAs($this->creerCompteRh())
+            ->test(Personnel::class)
+            ->call('nouveau')
+            ->set('employe_id', $this->employe->id)
+            ->set('date_debut', '2026-09-13')
+            ->set('date_fin', '2026-09-17')
+            ->set('lettreSignee', UploadedFile::fake()->create('lettre.docx', 40))
+            ->call('enregistrer')
+            ->assertHasErrors(['lettreSignee']);
+
+        $this->assertSame(0, Conge::count());
+    }
+
+    public function test_le_recapitulatif_se_limite_au_solde_restant_et_aux_conges_pris_dans_l_annee(): void
+    {
+        SoldeCongeAnnuel::factory()->for($this->employe)->create(['annee' => 2025, 'jours_acquis' => 10]);
+
+        // Pris en 2026 : seuls les congés annuels actés comptent.
+        Conge::factory()->for($this->employe)->acte()->create(['date_debut' => '2026-02-02', 'date_fin' => '2026-02-05', 'nombre_jours' => 4]);
+        Conge::factory()->for($this->employe)->acte()->create(['date_debut' => '2026-03-09', 'date_fin' => '2026-03-11', 'nombre_jours' => 3]);
+        // Écartés de la liste : année précédente, autre type, refusé.
+        Conge::factory()->for($this->employe)->acte()->create(['date_debut' => '2025-11-03', 'date_fin' => '2025-11-04', 'nombre_jours' => 2]);
+        Conge::factory()->for($this->employe)->acte()->type(TypeConge::Maladie)->create(['date_debut' => '2026-04-13', 'date_fin' => '2026-04-14', 'nombre_jours' => 2]);
+        Conge::factory()->for($this->employe)->refuse()->create(['date_debut' => '2026-05-04', 'date_fin' => '2026-05-06', 'nombre_jours' => 3]);
+        $demande = Conge::factory()->for($this->employe)->attestationASigner()->create(['date_debut' => '2026-09-13', 'date_fin' => '2026-09-17', 'nombre_jours' => 5]);
+
+        $html = $this->htmlDuRecapitulatif($demande);
+
+        // Droits de 2025 et 2026 : 40 jours, moins 4 + 3 pris en 2026 et 2 pris en 2025.
+        $this->assertStringContainsString('Solde de congé restant', $html);
+        $this->assertStringContainsString('31,0 j', $html);
+        $this->assertStringContainsString('du 02/02/2026 au 05/02/2026', $html);
+        $this->assertStringContainsString('du 09/03/2026 au 11/03/2026', $html);
+        $this->assertStringContainsString('7,0 j', $html);
+        $this->assertStringContainsString('du 13/09/2026 au 17/09/2026', $html);
+
+        foreach (['03/11/2025', '13/04/2026', '04/05/2026', 'Historique', 'Droits acquis', 'Report des années précédentes', 'Dont demande'] as $absent) {
+            $this->assertStringNotContainsString($absent, $html);
+        }
+    }
+
+    public function test_le_recapitulatif_signale_l_absence_de_conge_pris_dans_l_annee(): void
+    {
+        $demande = Conge::factory()->for($this->employe)->attestationASigner()->create(['date_debut' => '2026-09-13', 'date_fin' => '2026-09-17', 'nombre_jours' => 5]);
+
+        $html = $this->htmlDuRecapitulatif($demande);
+
+        $this->assertStringContainsString('Aucun congé pris en 2026', $html);
+        $this->assertStringContainsString('30,0 j', $html);
+    }
+
+    public function test_la_signature_du_dg_acte_le_conge_et_decompte_le_solde(): void
+    {
+        Storage::fake(Conge::DISQUE);
+        $rh = $this->creerCompteRh();
+
+        $composant = Livewire::actingAs($rh)
+            ->test(Personnel::class)
+            ->call('nouveau')
+            ->set('employe_id', $this->employe->id)
+            ->set('date_debut', '2026-09-13')
+            ->set('date_fin', '2026-09-17')
+            ->call('enregistrer');
+
+        $conge = Conge::sole();
 
         // Le solde est réservé mais pas encore consommé.
         $this->assertEquals(30, $this->employe->soldeCongeRestant(2026));
         $this->assertEquals(25, $this->employe->soldeCongeDisponible(2026));
 
-        $composant = Livewire::actingAs($rh)->test(Personnel::class);
-
-        // Étape 2 : le formulaire visé par le chef revient.
-        $composant->call('ouvrirVisa', $conge->id)
-            ->assertSet('chefVisaId', $this->chef->id)
-            ->set('dateVisa', '2026-09-12')
-            ->set('formulaireSigne', UploadedFile::fake()->create('formulaire.pdf', 40, 'application/pdf'))
-            ->call('enregistrerVisa')
-            ->assertHasNoErrors();
-
-        $conge->refresh();
-        $this->assertSame(StatutConge::ViseParLeChef, $conge->statut);
-        $this->assertSame($this->chef->id, $conge->manager_validateur_id);
-        $this->assertTrue($conge->formulaireSigneRecu());
-        Storage::disk(Conge::DISQUE)->assertExists($conge->formulaire_signe_path);
-
-        // Étape 3 : l'attestation est établie et numérotée.
-        $composant->call('etablirAttestation', $conge->id)->assertSee('Attestation n° 1/ANEFIP');
-
-        $conge->refresh();
-        $this->assertSame(StatutConge::AttestationASigner, $conge->statut);
-        $this->assertSame(1, $conge->numero_attestation);
-
-        $this->actingAs($rh)->get(route('conges.attestation', $conge))->assertOk();
-        $this->actingAs($rh)->get(route('conges.recapitulatif', $conge))
-            ->assertOk()
-            ->assertHeader('content-type', 'application/pdf');
-
-        // Étape 4 : le directeur général a signé.
         $composant->call('ouvrirSignature', $conge->id)
             ->set('dateSignature', '2026-09-12')
             ->set('attestationSignee', UploadedFile::fake()->create('attestation.pdf', 40, 'application/pdf'))
@@ -135,6 +203,7 @@ class CongesPersonnelTest extends TestCase
         $conge->refresh();
         $this->assertSame(StatutConge::Acte, $conge->statut);
         $this->assertTrue($conge->attestationSigneeRecue());
+        Storage::disk(Conge::DISQUE)->assertExists($conge->attestation_signee_path);
         $this->assertSame($rh->id, $conge->dg_validateur_id);
 
         // Le solde est maintenant consommé.
@@ -142,35 +211,74 @@ class CongesPersonnelTest extends TestCase
         $this->assertEquals(25, $this->employe->soldeCongeDisponible(2026));
     }
 
-    public function test_l_attestation_ne_s_etablit_pas_avant_le_visa_du_chef(): void
+    public function test_la_signature_du_dg_s_enregistre_sans_scan_de_l_attestation(): void
+    {
+        $conge = Conge::factory()->for($this->employe)->attestationASigner()->create();
+
+        Livewire::actingAs($this->creerCompteRh())
+            ->test(Personnel::class)
+            ->call('ouvrirSignature', $conge->id)
+            ->set('dateSignature', '2026-09-12')
+            ->call('enregistrerSignature')
+            ->assertHasNoErrors();
+
+        $conge->refresh();
+        $this->assertSame(StatutConge::Acte, $conge->statut);
+        $this->assertFalse($conge->attestationSigneeRecue());
+    }
+
+    public function test_la_demande_saisie_sans_le_droit_d_attestation_attend_que_le_rh_l_etablisse(): void
+    {
+        $compteChef = User::factory()->create(['employe_id' => $this->chef->id]);
+
+        Livewire::actingAs($compteChef)
+            ->test(Personnel::class)
+            ->call('nouveau')
+            ->set('employe_id', $this->employe->id)
+            ->set('date_debut', '2026-09-13')
+            ->set('date_fin', '2026-09-17')
+            ->call('enregistrer')
+            ->assertHasNoErrors();
+
+        $conge = Conge::sole();
+        $this->assertSame(StatutConge::AttestationASigner, $conge->statut);
+        $this->assertFalse($conge->attestationEtablie());
+
+        Livewire::actingAs($this->creerCompteRh())
+            ->test(Personnel::class)
+            ->call('etablirAttestation', $conge->id)
+            ->assertHasNoErrors();
+
+        $this->assertSame(1, $conge->fresh()->numero_attestation);
+    }
+
+    public function test_la_signature_du_dg_ne_s_enregistre_pas_avant_l_attestation(): void
     {
         $conge = Conge::factory()->for($this->employe)->create();
+
+        Livewire::actingAs($this->creerCompteRh())
+            ->test(Personnel::class)
+            ->call('ouvrirSignature', $conge->id)
+            ->assertForbidden();
+
+        $this->assertSame(StatutConge::AttestationASigner, $conge->fresh()->statut);
+    }
+
+    public function test_une_attestation_deja_etablie_ne_se_renumerote_pas(): void
+    {
+        $conge = Conge::factory()->for($this->employe)->attestationASigner()->create(['numero_attestation' => 7]);
 
         Livewire::actingAs($this->creerCompteRh())
             ->test(Personnel::class)
             ->call('etablirAttestation', $conge->id)
             ->assertForbidden();
 
-        $this->assertFalse($conge->fresh()->attestationEtablie());
-        $this->actingAs($this->creerCompteRh())->get(route('conges.attestation', $conge))->assertNotFound();
-    }
-
-    public function test_le_visa_exige_le_formulaire_signe(): void
-    {
-        $conge = Conge::factory()->for($this->employe)->create();
-
-        Livewire::actingAs($this->creerCompteRh())
-            ->test(Personnel::class)
-            ->call('ouvrirVisa', $conge->id)
-            ->call('enregistrerVisa')
-            ->assertHasErrors(['formulaireSigne']);
-
-        $this->assertSame(StatutConge::FormulaireRemis, $conge->fresh()->statut);
+        $this->assertSame(7, $conge->fresh()->numero_attestation);
     }
 
     public function test_une_demande_peut_etre_refusee_avec_son_motif(): void
     {
-        $conge = Conge::factory()->for($this->employe)->vise()->create([
+        $conge = Conge::factory()->for($this->employe)->attestationASigner()->create([
             'date_debut' => '2026-09-13', 'date_fin' => '2026-09-17', 'nombre_jours' => 5,
         ]);
 
@@ -190,7 +298,7 @@ class CongesPersonnelTest extends TestCase
         $this->assertEquals(30, $this->employe->soldeCongeDisponible(2026));
     }
 
-    public function test_le_solde_de_l_employe_est_controle_a_l_ouverture(): void
+    public function test_le_solde_de_l_employe_est_controle_a_la_saisie(): void
     {
         $employe = Employe::factory()->create(['prenom' => 'Warda', 'nom' => 'Salam']);
         SoldeCongeAnnuel::factory()->for($employe)->create(['annee' => 2026, 'jours_acquis' => 5]);
@@ -229,14 +337,14 @@ class CongesPersonnelTest extends TestCase
     public function test_conduire_le_circuit_suppose_le_droit_d_etablir_les_attestations(): void
     {
         $compteChef = User::factory()->create(['employe_id' => $this->chef->id]);
-        $sienne = Conge::factory()->for($this->employe)->create();
-        $etrangere = Conge::factory()->create();
+        $sienne = Conge::factory()->for($this->employe)->attestationASigner()->create();
+        $etrangere = Conge::factory()->attestationASigner()->create();
 
         // Le chef suit son unité mais ne conduit pas le circuit.
-        Livewire::actingAs($compteChef)->test(Personnel::class)->call('ouvrirVisa', $sienne->id)->assertForbidden();
+        Livewire::actingAs($compteChef)->test(Personnel::class)->call('ouvrirSignature', $sienne->id)->assertForbidden();
 
         // Le RH ne sort pas de son périmètre non plus.
-        Livewire::actingAs($this->creerCompteRh())->test(Personnel::class)->call('ouvrirVisa', $etrangere->id)->assertHasNoErrors();
+        Livewire::actingAs($this->creerCompteRh())->test(Personnel::class)->call('ouvrirSignature', $etrangere->id)->assertHasNoErrors();
     }
 
     public function test_un_conge_deja_accorde_est_enregistre_comme_acte(): void
@@ -257,15 +365,16 @@ class CongesPersonnelTest extends TestCase
 
         $conge = Conge::sole();
         $this->assertSame(StatutConge::Acte, $conge->statut);
+        $this->assertFalse($conge->attestationEtablie());
         $this->assertTrue($conge->estEnregistrementRetroactif());
     }
 
-    public function test_une_demande_ouverte_par_erreur_se_retire_avant_d_etre_actee(): void
+    public function test_une_demande_saisie_par_erreur_se_retire_avant_d_etre_actee(): void
     {
         Storage::fake(Conge::DISQUE);
         $rh = $this->creerCompteRh();
 
-        $enCours = Conge::factory()->for($this->employe)->create();
+        $enCours = Conge::factory()->for($this->employe)->attestationASigner()->create();
         $actee = Conge::factory()->for($this->employe)->acte()->create(['date_debut' => '2026-02-02', 'date_fin' => '2026-02-05']);
 
         Livewire::actingAs($rh)->test(Personnel::class)->call('supprimer', $enCours->id)->assertHasNoErrors();
@@ -279,15 +388,15 @@ class CongesPersonnelTest extends TestCase
     {
         Storage::fake(Conge::DISQUE);
 
-        $chemin = UploadedFile::fake()->create('formulaire.pdf', 20, 'application/pdf')
+        $chemin = UploadedFile::fake()->create('lettre.pdf', 20, 'application/pdf')
             ->store(Conge::DOSSIER, Conge::DISQUE);
-        $conge = Conge::factory()->for($this->employe)->vise()->create([
-            'formulaire_signe_path' => $chemin, 'formulaire_signe_nom' => 'formulaire.pdf',
+        $conge = Conge::factory()->for($this->employe)->attestationASigner()->create([
+            'formulaire_signe_path' => $chemin, 'formulaire_signe_nom' => 'lettre.pdf',
         ]);
 
         $this->actingAs($this->creerCompteRh())->get(route('conges.piece', [$conge, 'formulaire']))
             ->assertOk()
-            ->assertDownload('formulaire.pdf');
+            ->assertDownload('lettre.pdf');
 
         // Aucun agent n'accède aux pièces, pas même le titulaire : elles lui sont remises.
         $sien = User::factory()->create(['employe_id' => $this->employe->id]);
@@ -298,5 +407,10 @@ class CongesPersonnelTest extends TestCase
 
         // Une pièce non déposée n'existe pas.
         $this->actingAs($this->creerCompteRh())->get(route('conges.piece', [$conge, 'attestation']))->assertNotFound();
+    }
+
+    private function htmlDuRecapitulatif(Conge $conge): string
+    {
+        return $this->htmlDuPdf('conges.recapitulatif', route('conges.recapitulatif', $conge), $this->creerCompteRh());
     }
 }

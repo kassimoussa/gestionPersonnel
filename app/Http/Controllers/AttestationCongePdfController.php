@@ -12,7 +12,7 @@ use Illuminate\Support\Str;
 /**
  * Attestation de congé présentée à la signature du directeur général, puis
  * conservée au dossier. Son numéro est attribué quand le service du personnel
- * l'établit, après le visa du chef : il ne change plus ensuite.
+ * l'établit, à la saisie de la demande : il ne change plus ensuite.
  */
 class AttestationCongePdfController extends Controller
 {

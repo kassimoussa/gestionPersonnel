@@ -62,6 +62,29 @@ class PersonnalisationTest extends TestCase
         $this->assertSame([5, 6], ParametresApplication::courants()->joursWeekend());
     }
 
+    public function test_la_traduction_arabe_de_l_en_tete_et_de_la_fonction_se_regle_dans_les_parametres(): void
+    {
+        Livewire::actingAs($this->creerCompteAdmin())
+            ->test(Index::class)
+            ->set('entete_documents_ar', "جمهورية جيبوتي\nوحدة - مساواة - سلام")
+            ->set('signataire_fonction_ar', 'المدير العام')
+            ->call('enregistrer')
+            ->assertHasNoErrors();
+
+        $parametres = ParametresApplication::courants()->fresh();
+        $this->assertSame("جمهورية جيبوتي\nوحدة - مساواة - سلام", $parametres->entete_documents_ar);
+        $this->assertSame('المدير العام', $parametres->signataire_fonction_ar);
+    }
+
+    public function test_l_en_tete_arabe_est_limite_comme_l_en_tete_francais(): void
+    {
+        Livewire::actingAs($this->creerCompteAdmin())
+            ->test(Index::class)
+            ->set('entete_documents_ar', str_repeat('ا', 501))
+            ->call('enregistrer')
+            ->assertHasErrors(['entete_documents_ar']);
+    }
+
     public function test_l_ecran_de_connexion_et_les_documents_sont_personnalises(): void
     {
         Livewire::actingAs($this->creerCompteAdmin())

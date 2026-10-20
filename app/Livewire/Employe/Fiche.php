@@ -5,6 +5,7 @@ namespace App\Livewire\Employe;
 use App\Enums\StatutPresence;
 use App\Enums\TypeDocumentEmploye;
 use App\Enums\TypeEvenementEmploye;
+use App\Models\AttestationTravail;
 use App\Models\DocumentEmploye;
 use App\Models\Employe;
 use App\Models\EvenementEmploye;
@@ -104,6 +105,10 @@ class Fiche extends Component
             'peutVoirLesDocuments' => $peutVoirLesDocuments,
             'peutAjouterUnDocument' => $utilisateur->can('ajouterPour', [DocumentEmploye::class, $this->employe]),
             'peutModifier' => $utilisateur->can('gerer', Employe::class),
+            'peutDelivrerAttestationTravail' => $utilisateur->can('delivrerAttestationTravail', $this->employe),
+            'attestationsTravail' => $utilisateur->can('gerer', Employe::class)
+                ? $this->employe->attestationsTravail()->orderByDesc('date_attestation')->orderByDesc('id')->limit(5)->get()
+                : collect(),
             'evenements' => $peutVoirLesEvenements
                 ? $this->employe->evenements()->with('enregistrePar')->orderByDesc('date_debut')->orderByDesc('id')->get()
                 : collect(),
@@ -116,6 +121,19 @@ class Fiche extends Component
             'voitDonneesSensibles' => $utilisateur->peutVoirDonneesSensibles(),
             'typesDocument' => TypeDocumentEmploye::cases(),
         ]);
+    }
+
+    /**
+     * Délivre une attestation de travail : elle prend le numéro suivant, entre au registre
+     * et se télécharge aussitôt.
+     */
+    public function delivrerAttestationTravail(): void
+    {
+        $this->authorize('delivrerAttestationTravail', $this->employe);
+
+        $attestation = AttestationTravail::delivrerPour($this->employe, auth()->user());
+
+        $this->redirect(route('employes.attestation-travail', $attestation));
     }
 
     public function ajouterUnDocument(): void

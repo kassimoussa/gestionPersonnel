@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\StatutConge;
 use App\Enums\TypeConge;
 use App\Services\Conges\CalculPeriodeConge;
+use App\Services\Documents\NumerotationAttestations;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
@@ -16,9 +17,10 @@ use Illuminate\Support\Facades\Storage;
 use LogicException;
 
 /**
- * Demande de congé et son circuit : formulaire remis par le service du personnel,
- * visé par le chef, attestation établie puis signée par le directeur général.
- * Les pièces signées sont conservées avec la demande, sur le disque privé.
+ * Demande de congé et son circuit : saisie par le service du personnel quand
+ * l'employé rapporte sa lettre visée par son chef, attestation établie puis
+ * signée par le directeur général. Les pièces scannées, facultatives, sont
+ * conservées avec la demande, sur le disque privé.
  */
 class Conge extends Model
 {
@@ -68,7 +70,7 @@ class Conge extends Model
     }
 
     /**
-     * Chef ayant visé le formulaire.
+     * Chef ayant visé le formulaire, sur les demandes de l'ancien circuit.
      */
     public function chefVisa(): BelongsTo
     {
@@ -101,49 +103,20 @@ class Conge extends Model
     }
 
     /**
-     * Étape 2 : le chef a visé le formulaire, que le service du personnel classe.
-     */
-    public function enregistrerLeVisa(Employe $chef, CarbonImmutable $date, ?string $chemin, ?string $nom): void
-    {
-        $this->exigerEtape(StatutConge::FormulaireRemis);
-
-        if ($chemin !== null) {
-            $this->remplacerLaPiece('formulaire_signe_path', $chemin, $nom);
-        }
-
-        $this->fill([
-            'statut' => StatutConge::ViseParLeChef,
-            'manager_validateur_id' => $chef->id,
-            'date_decision_manager' => $date,
-        ])->save();
-    }
-
-    /**
-     * Étape 3 : l'attestation est établie et numérotée, prête pour la signature.
+     * Étape 2 : l'attestation est établie et numérotée, prête pour la signature.
      */
     public function etablirAttestationPar(User $utilisateur): void
     {
-        if ($this->statut === StatutConge::ViseParLeChef) {
-            $this->statut = StatutConge::AttestationASigner;
-        }
-
         if ($this->attestationEtablie()) {
-            $this->save();
-
             return;
         }
 
         DB::transaction(function () use ($utilisateur): void {
             $annee = (int) now()->year;
 
-            $dernier = static::query()
-                ->where('annee_attestation', $annee)
-                ->lockForUpdate()
-                ->max('numero_attestation');
-
             $this->fill([
                 'annee_attestation' => $annee,
-                'numero_attestation' => (int) $dernier + 1,
+                'numero_attestation' => app(NumerotationAttestations::class)->prochain($annee),
                 'date_attestation' => now(),
                 'attestation_par_id' => $utilisateur->id,
             ])->save();
@@ -151,11 +124,15 @@ class Conge extends Model
     }
 
     /**
-     * Étape 4 : le directeur général a signé, le congé est acté.
+     * Étape 3 : le directeur général a signé, le congé est acté.
      */
     public function acterPar(User $utilisateur, CarbonImmutable $dateSignature, ?string $chemin, ?string $nom): void
     {
         $this->exigerEtape(StatutConge::AttestationASigner);
+
+        if (! $this->attestationEtablie()) {
+            throw new LogicException("L'attestation doit être établie avant d'enregistrer la signature.");
+        }
 
         if ($chemin !== null) {
             $this->remplacerLaPiece('attestation_signee_path', $chemin, $nom);

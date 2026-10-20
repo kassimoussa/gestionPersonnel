@@ -3,6 +3,7 @@
 namespace App\Livewire\Employe;
 
 use App\Livewire\Concerns\TriDeListe;
+use App\Models\AttestationTravail;
 use App\Models\Departement;
 use App\Models\Employe;
 use App\Models\ParametresApplication;
@@ -258,6 +259,18 @@ class Index extends Component
     public function annulerPhoto(): void
     {
         $this->reset('photo');
+    }
+
+    /**
+     * Délivre une attestation de travail depuis la liste : numérotée, enregistrée, téléchargée.
+     */
+    public function delivrerAttestationTravail(int $id): void
+    {
+        $employe = Employe::findOrFail($id);
+
+        $this->authorize('delivrerAttestationTravail', $employe);
+
+        $this->redirect(route('employes.attestation-travail', AttestationTravail::delivrerPour($employe, auth()->user())));
     }
 
     /**

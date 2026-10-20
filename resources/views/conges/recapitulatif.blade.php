@@ -20,7 +20,6 @@
         .grille th { background: #f3f4f6; font-size: 8.5pt; font-weight: normal; color: #4b5563; text-align: left; }
         .grille td.nombre { text-align: right; white-space: nowrap; }
         .grille tr.total td { font-weight: bold; background: #f9fafb; }
-        .note { margin-top: 5mm; font-size: 8.5pt; color: #4b5563; }
         .pied { position: fixed; bottom: 0; left: 0; right: 0; border-top: 1px solid #e5e7eb; padding-top: 2mm; color: #6b7280; font-size: 7.5pt; text-align: center; white-space: pre-line; }
     </style>
 </head>
@@ -45,58 +44,35 @@
         <tr><td class="libelle">Établi le</td><td>{{ $genereLe->locale('fr')->isoFormat('D MMMM YYYY') }}</td></tr>
     </table>
 
-    <p class="titre-bloc">Droits à congé annuel</p>
+    <p class="titre-bloc">Solde de congé annuel</p>
     <table class="grille">
-        <tr>
-            <th>Report des années précédentes</th>
-            <td class="nombre">{{ number_format($solde['reporte'], 1, ',', ' ') }} j</td>
-        </tr>
-        <tr>
-            <th>Droits acquis en {{ $annee }}</th>
-            <td class="nombre">{{ number_format($solde['acquis'], 1, ',', ' ') }} j</td>
-        </tr>
-        <tr>
-            <th>Congés actés à ce jour</th>
-            <td class="nombre">− {{ number_format($solde['pris'], 1, ',', ' ') }} j</td>
-        </tr>
         <tr class="total">
-            <th>Solde restant</th>
-            <td class="nombre">{{ number_format($solde['restant'], 1, ',', ' ') }} j</td>
-        </tr>
-        <tr>
-            <th>Dont demande(s) en cours de circuit</th>
-            <td class="nombre">{{ number_format($solde['restant'] - $solde['disponible'], 1, ',', ' ') }} j</td>
-        </tr>
-        <tr class="total">
-            <th>Solde disponible après cette demande</th>
-            <td class="nombre">{{ number_format($solde['disponible'], 1, ',', ' ') }} j</td>
+            <th>Solde de congé restant</th>
+            <td class="nombre">{{ number_format($soldeRestant, 1, ',', ' ') }} j</td>
         </tr>
     </table>
 
-    <p class="titre-bloc">Historique des congés annuels</p>
+    <p class="titre-bloc">Congés annuels pris en {{ $annee }}</p>
     <table class="grille">
         <tr>
             <th>Période</th>
             <th>Jours</th>
-            <th>Statut</th>
-            <th>Attestation</th>
         </tr>
-        @forelse($historique as $ligne)
+        @forelse($congesPris as $ligne)
             <tr>
                 <td>du {{ $ligne->date_debut->format('d/m/Y') }} au {{ $ligne->date_fin->format('d/m/Y') }}</td>
                 <td class="nombre">{{ number_format($ligne->nombre_jours, 1, ',', ' ') }}</td>
-                <td>{{ $ligne->statut->libelle() }}</td>
-                <td>{{ $ligne->referenceAttestation() ? 'N° '.$ligne->referenceAttestation() : '—' }}</td>
             </tr>
         @empty
-            <tr><td colspan="4">Aucun congé annuel enregistré à ce jour.</td></tr>
+            <tr><td colspan="2">Aucun congé pris en {{ $annee }}.</td></tr>
         @endforelse
+        @if($congesPris->isNotEmpty())
+            <tr class="total">
+                <td>Total</td>
+                <td class="nombre">{{ number_format($totalPris, 1, ',', ' ') }} j</td>
+            </tr>
+        @endif
     </table>
-
-    <p class="note">
-        Les congés se décomptent en jours travaillés : ni le weekend ni les jours fériés ne sont retirés du solde.
-        Les jours non pris se reportent d'une année sur l'autre.
-    </p>
 
     @if($parametres->pied_page_documents)
         <div class="pied">{{ $parametres->pied_page_documents }}</div>

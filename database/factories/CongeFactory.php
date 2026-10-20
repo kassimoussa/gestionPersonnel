@@ -24,7 +24,7 @@ class CongeFactory extends Factory
             'date_fin' => $debut->copy()->addDays(2)->toDateString(),
             'nombre_jours' => 3,
             'motif' => null,
-            'statut' => StatutConge::FormulaireRemis,
+            'statut' => StatutConge::AttestationASigner,
         ];
     }
 
@@ -34,24 +34,11 @@ class CongeFactory extends Factory
     }
 
     /**
-     * Formulaire visé par le chef, en attente de l'attestation.
-     */
-    public function vise(): static
-    {
-        return $this->state(fn (array $attributes) => [
-            'statut' => StatutConge::ViseParLeChef,
-            'date_decision_manager' => now(),
-            'formulaire_signe_path' => 'conges/formulaire-vise.pdf',
-            'formulaire_signe_nom' => 'formulaire-vise.pdf',
-        ]);
-    }
-
-    /**
-     * Attestation établie, en attente de la signature du directeur général.
+     * Attestation établie et numérotée, en attente de la signature du directeur général.
      */
     public function attestationASigner(): static
     {
-        return $this->vise()->state(fn (array $attributes) => [
+        return $this->state(fn (array $attributes) => [
             'statut' => StatutConge::AttestationASigner,
             'annee_attestation' => now()->year,
             'numero_attestation' => fake()->unique()->numberBetween(1, 9999),

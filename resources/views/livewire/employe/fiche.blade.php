@@ -2,6 +2,9 @@
 <x-page :titre="$employe->nomComplet()" :sous-titre="collect([$employe->poste, $employe->departement?->nom])->filter()->join(' · ') ?: 'Fiche du personnel'">
     <x-slot name="actions">
         <a href="{{ route('employes.index') }}" wire:navigate class="bouton-secondaire">Retour à la liste</a>
+        @if($peutDelivrerAttestationTravail)
+            <button type="button" wire:click="delivrerAttestationTravail" wire:loading.attr="disabled" wire:target="delivrerAttestationTravail" class="bouton-secondaire"><x-icone nom="document-text" class="h-4 w-4" />Attestation de travail</button>
+        @endif
         @if($peutModifier)
             <a href="{{ route('employes.index', ['editer' => $employe->id]) }}" wire:navigate class="bouton-principal"><x-icone nom="pencil-square" class="h-4 w-4" />Modifier la fiche</a>
         @endif
@@ -130,6 +133,23 @@
         </div>
     @endif
 
+    @if($attestationsTravail->isNotEmpty())
+        <div class="panneau">
+            <p class="panneau-titre">Attestations de travail</p>
+            <ul class="mt-4 space-y-2">
+                @foreach($attestationsTravail as $attestation)
+                    <li class="flex items-center justify-between gap-3 border-t border-bordure pt-2 text-sm first:border-t-0 first:pt-0">
+                        <span class="min-w-0">
+                            <span class="block font-medium text-ink">N° {{ $attestation->reference() }}</span>
+                            <span class="sous-ligne">délivrée le {{ $attestation->date_attestation->format('d/m/Y') }}@if($attestation->delivreePar) par {{ $attestation->delivreePar->name }}@endif</span>
+                        </span>
+                        <x-bouton-icone icone="document-duplicate" libelle="Télécharger l'attestation" variante="accent" :href="route('employes.attestation-travail', $attestation)" />
+                    </li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
+
     {{-- Congés et présence --}}
     <div class="grid gap-6 lg:grid-cols-2">
         <div class="panneau">
@@ -162,7 +182,6 @@
                         <span class="flex items-center gap-1">
                             <x-badge :variante="$conge->statut->varianteBadge()">{{ $conge->statut->libelle() }}</x-badge>
                             @can('telechargerLesDocuments', $conge)
-                                <x-bouton-icone icone="document-text" libelle="Formulaire de demande" :href="route('conges.formulaire', $conge)" />
                                 @if($conge->attestationEtablie())
                                     <x-bouton-icone icone="document-duplicate" libelle="Attestation de congé" variante="accent" :href="route('conges.attestation', $conge)" />
                                 @endif
