@@ -1,4 +1,4 @@
-<x-page titre="Import des pointages" sous-titre="Fichier CSV exporté par la pointeuse. Format attendu (provisoire) : colonnes matricule_pointeuse;date;heure;type, voir docs/format-import-pointages.md.">
+<x-page titre="Import des pointages" sous-titre="Fichier CSV exporté par la pointeuse, à importer une fois par semaine. Format attendu (provisoire) : colonnes matricule_pointeuse;date;heure;type, voir docs/format-import-pointages.md.">
     <x-slot name="actions">
         <button wire:click="nouveau" class="bouton-principal"><x-icone nom="arrow-up-tray" class="h-4 w-4" />Importer un fichier</button>
     </x-slot>
@@ -7,7 +7,7 @@
         <x-modale contexte="Présence" titre="Importer un fichier de pointeuse" sous-titre="Les lignes dont le matricule est inconnu sont signalées sans bloquer le reste de l'import." largeur="lg">
             <form wire:submit="importer">
                 <div class="modale-corps">
-                    <x-section-formulaire titre="Fichier" description="Export CSV de la machine à empreinte, 5 Mo maximum.">
+                    <x-section-formulaire titre="Fichier" description="Export CSV de la machine à empreinte, 5 Mo maximum. Un fichier peut couvrir toute une semaine : les journées déjà importées sont fusionnées, sans doublon.">
                         <div class="sm:col-span-6">
                             <input id="fichier" type="file" wire:model="fichier" accept=".csv,.txt,text/csv" class="sr-only">
                             <label for="fichier" class="zone-fichier">
@@ -49,6 +49,23 @@ A001;2026-09-14;17:31;sortie</pre>
         </x-modale>
     @endif
 
+    {{-- Rythme hebdomadaire : jusqu'où les pointages sont importés, et un rappel au-delà de sept jours. --}}
+    <div class="{{ $enRetard ? 'message-attention' : 'message-succes' }} max-w-3xl space-y-1">
+        @if($dernierJourImporte)
+            <p class="font-medium">Dernier jour importé : {{ $dernierJourImporte->format('d/m/Y') }} · il y a {{ $joursDepuisLeDernierImport }} {{ $joursDepuisLeDernierImport > 1 ? 'jours' : 'jour' }}</p>
+            <p>
+                @if($enRetard)
+                    Import en retard : les pointages n'ont pas été importés depuis {{ $joursDepuisLeDernierImport }} jours. Exportez le fichier de la pointeuse et importez-le ici.
+                @else
+                    Les pointages sont à jour pour cette semaine. Prochain import conseillé dans la semaine qui suit.
+                @endif
+            </p>
+        @else
+            <p class="font-medium">Aucun pointage n'a encore été importé.</p>
+            <p>Exportez le fichier de la pointeuse et importez-le ici : un import par semaine suffit.</p>
+        @endif
+    </div>
+
     @if($dernierImport)
         <div class="{{ $dernierImport->nombre_erreurs > 0 ? 'message-attention' : 'message-succes' }} max-w-3xl space-y-1">
             <p class="font-medium">Import de « {{ $dernierImport->nom_fichier }} » terminé</p>
@@ -63,8 +80,10 @@ A001;2026-09-14;17:31;sortie</pre>
                 <tr>
                     <th>Date</th>
                     <th>Fichier</th>
+                    <th>Période couverte</th>
                     <th>Importé par</th>
                     <th class="montant">Lignes traitées</th>
+                    <th>Pointages</th>
                     <th>Erreurs</th>
                     <th class="actions">Actions</th>
                 </tr>
@@ -74,8 +93,22 @@ A001;2026-09-14;17:31;sortie</pre>
                     <tr wire:key="import-{{ $import->id }}">
                         <td class="secondaire whitespace-nowrap">{{ $import->created_at->format('d/m/Y H:i') }}</td>
                         <td class="font-medium">{{ $import->nom_fichier }}</td>
+                        <td class="secondaire whitespace-nowrap">
+                            @if($import->date_debut && $import->date_fin)
+                                du {{ $import->date_debut->format('d/m/Y') }} au {{ $import->date_fin->format('d/m/Y') }}
+                                <span class="sous-ligne">{{ (int) $import->date_debut->diffInDays($import->date_fin) + 1 }} jour(s)</span>
+                            @else
+                                —
+                            @endif
+                        </td>
                         <td class="secondaire">{{ $import->importePar?->name ?? '—' }}</td>
                         <td class="montant">{{ $import->nombre_lignes_traitees }}</td>
+                        <td class="secondaire whitespace-nowrap">
+                            {{ $import->pointages_crees }} créés · {{ $import->pointages_mis_a_jour }} mis à jour
+                            @if($import->jours_ignores > 0)
+                                <span class="sous-ligne">{{ $import->jours_ignores }} journée(s) ignorée(s)</span>
+                            @endif
+                        </td>
                         <td><x-badge :variante="$import->nombre_erreurs > 0 ? 'danger' : 'succes'" :point="false">{{ $import->nombre_erreurs }}</x-badge></td>
                         <td class="actions">
                             @if($import->nombre_erreurs > 0)
@@ -87,7 +120,7 @@ A001;2026-09-14;17:31;sortie</pre>
                     </tr>
                     @if($importDetaille && $importDetaille->id === $import->id)
                         <tr wire:key="details-{{ $import->id }}">
-                            <td colspan="6" class="bg-fond">
+                            <td colspan="8" class="bg-fond">
                                 <table class="w-full text-xs">
                                     <thead>
                                         <tr class="text-left text-secondaire">
@@ -111,7 +144,7 @@ A001;2026-09-14;17:31;sortie</pre>
                     @endif
                 @empty
                     <tr>
-                        <td colspan="6" class="vide"><x-icone nom="magnifying-glass" class="mx-auto mb-3 block h-8 w-8 text-bordure-forte" />Aucun import pour l'instant.</td>
+                        <td colspan="8" class="vide"><x-icone nom="magnifying-glass" class="mx-auto mb-3 block h-8 w-8 text-bordure-forte" />Aucun import pour l'instant.</td>
                     </tr>
                 @endforelse
             </tbody>

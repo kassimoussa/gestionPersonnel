@@ -4,6 +4,7 @@ namespace App\Livewire\Presence;
 
 use App\Models\ImportPointages;
 use App\Models\Pointage;
+use App\Services\Pointages\CouvertureImports;
 use App\Services\Pointages\ImportateurPointages;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Livewire\Attributes\Layout;
@@ -37,7 +38,7 @@ class Import extends Component
         $this->authorize('importer', Pointage::class);
     }
 
-    public function render()
+    public function render(CouvertureImports $couverture)
     {
         $imports = ImportPointages::query()
             ->with('importePar')
@@ -47,6 +48,9 @@ class Import extends Component
             ->get();
 
         return view('livewire.presence.import', [
+            'dernierJourImporte' => $couverture->dernierJourImporte(),
+            'joursDepuisLeDernierImport' => $couverture->joursDepuisLeDernierImport(),
+            'enRetard' => $couverture->estEnRetard(),
             'imports' => $imports,
             'dernierImport' => $this->dernierImportId ? $imports->firstWhere('id', $this->dernierImportId) : null,
             'importDetaille' => $this->detailsImportId ? $imports->firstWhere('id', $this->detailsImportId) : null,

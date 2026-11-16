@@ -79,8 +79,25 @@ B014;2026-09-14;17:00;sortie
 - Si un pointage **saisi manuellement** existe déjà pour ce jour, il fait foi : les lignes
   correspondantes sont ignorées et journalisées.
 
-Chaque import est enregistré dans la table `imports_pointages` (fichier, auteur, nombre de
-lignes traitées, nombre d'erreurs, détail des erreurs) et consultable depuis l'écran d'import.
+Chaque import est enregistré dans la table `imports_pointages` (fichier, auteur, période
+couverte, nombre de lignes traitées, pointages créés et mis à jour, journées ignorées, nombre
+d'erreurs, détail des erreurs) et consultable depuis l'écran d'import.
+
+## Rythme hebdomadaire
+
+L'import se fait **une fois par semaine** : un fichier peut couvrir toute une semaine (ou plus),
+et rien n'oblige à l'importer jour par jour. Comme un jour déjà importé est fusionné, deux fichiers
+qui se chevauchent ne créent aucun doublon.
+
+- L'écran d'import donne le **dernier jour importé** et la période couverte par chaque fichier,
+  pour repérer une semaine oubliée. La période va de la première à la dernière date lue dans le
+  fichier, matricule connu ou non.
+- Passé **7 jours** depuis le dernier jour importé (ou si rien n'a jamais été importé), l'écran
+  d'import et le tableau de bord rappellent d'importer, aux comptes qui ont le droit d'importer
+  (`app/Services/Pointages/CouvertureImports.php`).
+- Seuls les pointages **importés** comptent : une saisie manuelle ne prouve pas que la pointeuse a
+  été importée. C'est aussi ce qui permet au rapport de présence de ne pas compter en absence les
+  jours sans aucun pointage importé.
 
 ## Où adapter le code quand le vrai format sera connu
 

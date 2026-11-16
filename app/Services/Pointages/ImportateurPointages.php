@@ -125,9 +125,17 @@ class ImportateurPointages
 
             usort($erreurs, fn (array $a, array $b) => $a['ligne'] <=> $b['ligne']);
 
+            // Période couverte par le fichier : de sa première à sa dernière date lue, matricule connu ou non.
+            $dates = array_map(fn (LignePointeuse $ligne) => $ligne->date, $lecture->lignes);
+
             $import->update([
+                'date_debut' => $dates === [] ? null : min($dates),
+                'date_fin' => $dates === [] ? null : max($dates),
                 'nombre_lignes_traitees' => $lecture->nombreLignes(),
                 'nombre_erreurs' => count($erreurs),
+                'pointages_crees' => $crees,
+                'pointages_mis_a_jour' => $misAJour,
+                'jours_ignores' => $ignores,
                 'erreurs_detail' => $erreurs === [] ? null : $erreurs,
             ]);
 
