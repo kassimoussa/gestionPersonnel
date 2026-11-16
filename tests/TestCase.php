@@ -7,6 +7,7 @@ use App\Enums\ProfilDroits;
 use App\Models\Departement;
 use App\Models\Employe;
 use App\Models\ParametresApplication;
+use App\Models\Pointage;
 use App\Models\User;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Support\Facades\View;
@@ -52,6 +53,19 @@ abstract class TestCase extends BaseTestCase
         $compte->syncPermissions(array_map(fn (Droit $droit) => $droit->value, $droits));
 
         return $compte;
+    }
+
+    /**
+     * Un collègue a un pointage importé de la pointeuse ces jours-là : le rapport de présence sait
+     * alors que les pointages du jour ont été chargés, et l'absence d'un employé s'en déduit.
+     */
+    protected function enregistrerLesPointagesDuJour(string ...$dates): void
+    {
+        $collegue = Employe::factory()->create();
+
+        foreach ($dates as $date) {
+            Pointage::factory()->for($collegue)->create(['date' => $date, 'heure_arrivee' => '08:00:00']);
+        }
     }
 
     /**

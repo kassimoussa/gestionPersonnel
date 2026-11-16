@@ -44,6 +44,27 @@ trait RechercheEmploye
     }
 
     /**
+     * Employé et jour désignés par l'adresse de la page (?employe=…&date=AAAA-MM-JJ), comme le fait le
+     * rapport de présence : seul un employé du périmètre du composant est retenu.
+     *
+     * @return array{employe: Employe, date: string}|null
+     */
+    protected function ciblePrechoisieParLeLien(): ?array
+    {
+        $employeId = (int) request()->query('employe');
+        $date = (string) request()->query('date');
+        $jour = \DateTimeImmutable::createFromFormat('!Y-m-d', $date);
+
+        if ($employeId === 0 || $jour === false || $jour->format('Y-m-d') !== $date) {
+            return null;
+        }
+
+        $employe = $this->employesRecherchables()->whereKey($employeId)->first();
+
+        return $employe === null ? null : ['employe' => $employe, 'date' => $date];
+    }
+
+    /**
      * Point d'accroche pour les composants qui pré-remplissent d'autres champs.
      */
     protected function apresChoixEmploye(Employe $employe): void {}

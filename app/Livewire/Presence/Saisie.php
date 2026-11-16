@@ -40,6 +40,36 @@ class Saisie extends Component
         abort_unless(auth()->user()->peutSaisirPresence(), 403);
 
         $this->date = now()->toDateString();
+
+        $this->ouvrirSurLaCibleDuLien();
+    }
+
+    /**
+     * Venue du rapport de présence : le formulaire s'ouvre sur l'employé et le jour cliqués, avec
+     * le pointage déjà enregistré ce jour-là s'il existe.
+     */
+    private function ouvrirSurLaCibleDuLien(): void
+    {
+        $cible = $this->ciblePrechoisieParLeLien();
+
+        if ($cible === null) {
+            return;
+        }
+
+        $pointage = Pointage::query()
+            ->where('employe_id', $cible['employe']->id)
+            ->whereDate('date', $cible['date'])
+            ->first();
+
+        if ($pointage !== null && auth()->user()->can('modifier', $pointage)) {
+            $this->editer($pointage->id);
+
+            return;
+        }
+
+        $this->choisirEmploye($cible['employe']->id);
+        $this->date = $cible['date'];
+        $this->formulaireOuvert = true;
     }
 
     public function updatingFiltreEmployeId(): void

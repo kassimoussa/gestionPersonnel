@@ -8,6 +8,8 @@ use App\Http\Controllers\OrganigrammePdfController;
 use App\Http\Controllers\PieceCongeController;
 use App\Http\Controllers\PieceEvenementEmployeController;
 use App\Http\Controllers\PieceJustificativeController;
+use App\Http\Controllers\RapportPresenceExcelController;
+use App\Http\Controllers\RapportPresencePdfController;
 use App\Http\Controllers\RecapitulatifCongesPdfController;
 use App\Livewire\Comptes\Index as ComptesIndex;
 use App\Livewire\Conges\Personnel as CongesPersonnel;
@@ -52,6 +54,8 @@ Route::middleware(['auth', 'verified', 'compte.actif'])->group(function () {
     Route::get('/presence/import', PresenceImport::class)->name('presence.import');
     Route::get('/presence/saisie', PresenceSaisie::class)->name('presence.saisie');
     Route::get('/presence/rapport', PresenceRapport::class)->name('presence.rapport');
+    Route::get('/presence/rapport/pdf', RapportPresencePdfController::class)->name('presence.rapport.pdf');
+    Route::get('/presence/rapport/excel', RapportPresenceExcelController::class)->name('presence.rapport.xlsx');
     Route::get('/presence/justificatifs', PresenceJustificatifs::class)->name('presence.justificatifs');
     Route::get('/presence/justificatifs/{justificatif}/piece', PieceJustificativeController::class)->name('presence.justificatif.piece');
     Route::get('/organigramme', OrganigrammeIndex::class)->name('organigramme.index');

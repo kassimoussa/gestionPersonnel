@@ -83,6 +83,35 @@ body { background-color: var(--color-bg); color: var(--color-ink); font-feature-
 .indicateur-libelle { @apply text-sm font-medium text-tertiaire; }
 .indicateur-valeur { @apply mt-2 text-2xl font-semibold tracking-tight text-ink; }
 .icone-mise-en-avant { @apply inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-bordure bg-white text-secondaire shadow-xs; }
+
+/*
+ * Ton d'un indicateur ou d'une barre de graphique (attribut data-ton) : la couleur dit l'état, pas la décoration.
+ * Succès, attention et danger sont réservés à un état ; accent et info habillent un chiffre neutre.
+ */
+[data-ton='accent'] { --ton: var(--color-accent); --ton-doux: var(--color-accent-soft); --ton-bord: var(--color-accent-soft); }
+[data-ton='info'] { --ton: var(--color-info); --ton-doux: var(--color-info-doux); --ton-bord: var(--color-info-bord); }
+[data-ton='succes'] { --ton: var(--color-succes); --ton-doux: var(--color-succes-doux); --ton-bord: var(--color-succes-bord); }
+[data-ton='attention'] { --ton: var(--color-attention); --ton-doux: var(--color-attention-doux); --ton-bord: var(--color-attention-bord); }
+[data-ton='danger'] { --ton: var(--color-danger); --ton-doux: var(--color-danger-doux); --ton-bord: var(--color-danger-bord); }
+.indicateur[data-ton] .icone-mise-en-avant { border-color: var(--ton-bord); background-color: var(--ton-doux); color: var(--ton); }
+.indicateur[data-ton='succes'] .indicateur-valeur,
+.indicateur[data-ton='attention'] .indicateur-valeur,
+.indicateur[data-ton='danger'] .indicateur-valeur { color: var(--ton); }
+
+/* Graphiques en HTML : la hauteur ou la largeur d'une barre est sa part du maximum, sans bibliothèque */
+.graphique-colonnes { @apply relative mt-8 flex h-44 items-stretch gap-2 border-b border-bordure-forte; }
+.graphique-colonne { @apply relative block min-w-0 flex-1 rounded-t-md outline-none; }
+.graphique-barre { @apply absolute inset-x-0 bottom-0 rounded-t-md transition; min-height: 2px; background-color: var(--ton, var(--color-border-strong)); }
+.graphique-colonne:hover .graphique-barre, .graphique-colonne:focus-visible .graphique-barre { filter: brightness(0.88); }
+.graphique-colonne:focus-visible { box-shadow: 0 0 0 2px var(--color-accent); }
+.graphique-valeur { @apply absolute left-1/2 -translate-x-1/2 whitespace-nowrap text-xs font-semibold tabular-nums text-ink; }
+.graphique-valeur-absente { @apply font-normal text-tertiaire; }
+.graphique-etiquettes { @apply mt-2 flex gap-2; }
+.graphique-etiquettes span { @apply min-w-0 flex-1 text-center text-[11px] tabular-nums text-tertiaire; }
+.barres-liste { @apply space-y-3; }
+.barre-ligne { @apply grid grid-cols-[minmax(0,8rem)_minmax(0,1fr)_auto] items-center gap-3 text-sm; }
+.barre-piste { @apply block h-2.5 rounded-r-md bg-fond; }
+.barre-remplissage { @apply block h-full rounded-r-md; min-width: 2px; background-color: var(--ton, var(--color-accent)); }
 .message-info { @apply rounded-lg border border-bordure bg-white px-4 py-3 text-sm text-secondaire shadow-xs; }
 .message-succes { @apply rounded-lg border border-succes-bord bg-succes-doux px-4 py-3 text-sm text-succes; }
 .message-attention { @apply rounded-lg border border-attention-bord bg-attention-doux px-4 py-3 text-sm text-attention; }
@@ -113,6 +142,11 @@ body { background-color: var(--color-bg); color: var(--color-ink); font-feature-
 .tableau thead th.montant .entete-tri { @apply justify-end; }
 .tableau thead th.actions .entete-tri { @apply justify-end; }
 .identite { @apply flex min-w-0 items-center gap-3; }
+/* Grille du rapport de présence : colonnes de jours et de totaux resserrées, noms et unités bornés. */
+.tableau thead th.compact, .tableau tbody td.compact { padding-left: 0.25rem; padding-right: 0.25rem; text-align: center; }
+.tableau-grille tbody td { padding-top: 0.5rem; padding-bottom: 0.5rem; }
+.identite-bornee { max-width: 15rem; }
+.identite-bornee .sous-ligne { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .identite-nom { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; color: var(--color-ink); }
 
 /* Pastilles de statut : un seul système pour toute l'application */
@@ -140,6 +174,21 @@ body { background-color: var(--color-bg); color: var(--color-ink); font-feature-
 .lien-sidebar-actif, .lien-sidebar-actif:hover { background-color: var(--color-accent-soft); color: var(--color-accent); }
 .lien-sidebar-actif svg, .lien-sidebar-actif:hover svg { color: var(--color-accent); }
 .titre-sidebar { @apply px-3 pb-1.5 pt-5 text-xs font-medium text-tertiaire; }
+
+/*
+ * Barre latérale réduite à une colonne d'icônes (écrans larges seulement ; sur mobile, le menu reste
+ * un tiroir). L'état est porté par html[data-sidebar], posé avant l'affichage depuis le navigateur.
+ */
+@media (min-width: 1024px) {
+    .barre-laterale { width: 16rem; transition: width 0.2s ease; }
+    html[data-sidebar='reduite'] .barre-laterale { width: 4.5rem; }
+    html[data-sidebar='reduite'] .sidebar-libelle,
+    html[data-sidebar='reduite'] .lien-sidebar > span { display: none; }
+    html[data-sidebar='reduite'] .lien-sidebar { justify-content: center; padding-inline: 0; }
+    html[data-sidebar='reduite'] .titre-sidebar { height: 0; overflow: hidden; margin: 0.75rem 1rem; padding: 0; border-top: 1px solid var(--color-border); }
+    html[data-sidebar='reduite'] .sidebar-entete { justify-content: center; padding-inline: 0; }
+    html[data-sidebar='reduite'] .sidebar-utilisateur { flex-direction: column; padding-inline: 0; }
+}
 
 /*
  * Fenêtres de formulaire plein écran. Le contenu est centré sur la largeur --largeur-modale

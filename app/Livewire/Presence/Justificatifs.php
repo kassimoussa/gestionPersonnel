@@ -50,6 +50,13 @@ class Justificatifs extends Component
     public function mount(): void
     {
         abort_unless(auth()->user()->peutSaisirPresence(), 403);
+
+        // Venue du rapport de présence : le formulaire s'ouvre sur l'employé et le jour cliqués.
+        if ($cible = $this->ciblePrechoisieParLeLien()) {
+            $this->choisirEmploye($cible['employe']->id);
+            $this->date = $cible['date'];
+            $this->formulaireOuvert = true;
+        }
     }
 
     public function updatingFiltreStatut(): void

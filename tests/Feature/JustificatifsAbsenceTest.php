@@ -96,6 +96,7 @@ class JustificatifsAbsenceTest extends TestCase
 
     public function test_une_justification_acceptee_change_le_statut_du_rapport(): void
     {
+        $this->enregistrerLesPointagesDuJour('2026-09-14');
         $justificatif = JustificatifAbsence::factory()->for($this->employe)->create(['date' => '2026-09-14']);
 
         $rapport = app(RapportPresence::class);
@@ -124,6 +125,7 @@ class JustificatifsAbsenceTest extends TestCase
 
     public function test_le_refus_exige_un_motif_et_laisse_l_absence_non_justifiee(): void
     {
+        $this->enregistrerLesPointagesDuJour('2026-09-14');
         $justificatif = JustificatifAbsence::factory()->for($this->employe)->create(['date' => '2026-09-14']);
 
         $composant = Livewire::actingAs($this->compteManager)

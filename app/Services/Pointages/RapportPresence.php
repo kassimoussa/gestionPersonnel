@@ -2,6 +2,7 @@
 
 namespace App\Services\Pointages;
 
+use App\Enums\SourcePointage;
 use App\Enums\StatutConge;
 use App\Enums\StatutPresence;
 use App\Models\Conge;
@@ -9,6 +10,7 @@ use App\Models\Employe;
 use App\Models\EvenementEmploye;
 use App\Models\JustificatifAbsence;
 use App\Models\Pointage;
+use App\Models\User;
 use App\Services\CalculJoursOuvres;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
@@ -20,7 +22,72 @@ use Illuminate\Support\Collection;
  */
 class RapportPresence
 {
+    /** Longueur maximale de la période affichée, en jours. */
+    public const JOURS_MAXIMUM = 92;
+
+    public const FILTRE_TOUS = 'tous';
+
+    public const FILTRE_ANOMALIES = 'anomalies';
+
     public function __construct(private CalculJoursOuvres $calculJoursOuvres) {}
+
+    /**
+     * Le rapport tel qu'un utilisateur le consulte : les employés actifs de son périmètre,
+     * restreints au département choisi et à la recherche, avec la synthèse de tout ce périmètre.
+     * Le filtre « anomalies » ne retire des lignes que pour l'affichage : la synthèse garde
+     * tout le périmètre, pour que le taux de présence ne soit pas faussé.
+     *
+     * @return array{lignes: array<int, array<string, mixed>>, synthese: array<string, mixed>, joursSansDonnees: CarbonImmutable[]}
+     */
+    public function consulter(
+        User $utilisateur,
+        CarbonImmutable $debut,
+        CarbonImmutable $fin,
+        ?int $departementId = null,
+        string $recherche = '',
+        string $filtre = self::FILTRE_TOUS,
+    ): array {
+        // Le département choisi est borné au périmètre de l'utilisateur, même s'il est forcé côté client.
+        if ($departementId !== null && ! $utilisateur->departementsSupervises()->whereKey($departementId)->exists()) {
+            $departementId = null;
+        }
+
+        $mots = preg_split('/\s+/u', trim($recherche), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+
+        $employes = $utilisateur->employesSupervises()
+            ->where('actif', true)
+            ->when($departementId, fn ($q) => $q->where('departement_id', $departementId))
+            ->where(function ($q) use ($mots) {
+                foreach ($mots as $mot) {
+                    $motif = '%'.addcslashes($mot, '%_\\').'%';
+
+                    $q->where(fn ($qq) => $qq
+                        ->where('nom', 'like', $motif)
+                        ->orWhere('prenom', 'like', $motif)
+                        ->orWhere('matricule', 'like', $motif));
+                }
+            })
+            ->with('departement')
+            ->orderBy('nom')
+            ->orderBy('prenom')
+            ->get();
+
+        $lignes = $this->generer($employes, $debut, $fin);
+        $synthese = $this->synthese($lignes);
+
+        if ($filtre === self::FILTRE_ANOMALIES) {
+            $lignes = array_values(array_filter(
+                $lignes,
+                fn (array $ligne) => $ligne['totaux']['retard'] > 0 || $ligne['totaux']['absence'] > 0,
+            ));
+        }
+
+        return [
+            'lignes' => $lignes,
+            'synthese' => $synthese,
+            'joursSansDonnees' => $this->joursSansDonnees($debut, $fin),
+        ];
+    }
 
     /**
      * @param  Collection<int, Employe>  $employes
@@ -69,12 +136,13 @@ class RapportPresence
             ->get()
             ->keyBy(fn (JustificatifAbsence $justificatif) => $justificatif->employe_id.'|'.$justificatif->date->toDateString());
 
+        $joursAvecPointage = $this->joursAvecPointage($debut, $fin);
+
         $aujourdhui = CarbonImmutable::today();
         $lignes = [];
 
         foreach ($employes as $employe) {
             $jours = [];
-            $totaux = ['present' => 0, 'retard' => 0, 'conge' => 0, 'mise_a_pied' => 0, 'absence' => 0, 'absence_justifiee' => 0];
 
             for ($jour = $debut; $jour->lessThanOrEqualTo($fin); $jour = $jour->addDay()) {
                 $cle = $jour->toDateString();
@@ -88,24 +156,141 @@ class RapportPresence
                     $aujourdhui,
                     $justifications->has($employe->id.'|'.$cle),
                     $misesAPied->get($employe->id, collect()),
+                    ! isset($joursAvecPointage[$cle]),
                 );
 
                 $jours[$cle] = ['statut' => $statut, 'pointage' => $pointage];
-
-                if ($statut->estComptabilise()) {
-                    $totaux[$statut->value]++;
-                }
             }
 
-            $lignes[] = ['employe' => $employe, 'jours' => $jours, 'totaux' => $totaux];
+            $lignes[] = ['employe' => $employe, 'jours' => $jours, 'totaux' => $this->totauxDesJours($jours)];
         }
 
         return $lignes;
     }
 
     /**
+     * Les jours comptabilisés d'une ligne du rapport, par statut. Les jours sans données, en cours,
+     * hors période ou chômés n'y figurent pas : ils ne disent rien de la présence.
+     *
+     * @param  array<string, array{statut: StatutPresence}>  $jours
+     * @return array{present: int, retard: int, conge: int, mise_a_pied: int, absence: int, absence_justifiee: int}
+     */
+    public function totauxDesJours(array $jours): array
+    {
+        $totaux = ['present' => 0, 'retard' => 0, 'conge' => 0, 'mise_a_pied' => 0, 'absence' => 0, 'absence_justifiee' => 0];
+
+        foreach ($jours as $jour) {
+            if ($jour['statut']->estComptabilise()) {
+                $totaux[$jour['statut']->value]++;
+            }
+        }
+
+        return $totaux;
+    }
+
+    /**
+     * Jours ouvrés déjà passés sans aucun pointage importé de la pointeuse, dans toute l'entreprise :
+     * les pointages de ces journées n'ont sans doute pas été importés, et le rapport ne peut pas conclure
+     * à des absences.
+     *
+     * @return CarbonImmutable[]
+     */
+    public function joursSansDonnees(CarbonImmutable $debut, CarbonImmutable $fin): array
+    {
+        $debut = $debut->startOfDay();
+        $fin = $fin->startOfDay();
+        $joursAvecPointage = $this->joursAvecPointage($debut, $fin);
+        $aujourdhui = CarbonImmutable::today();
+        $jours = [];
+
+        for ($jour = $debut; $jour->lessThanOrEqualTo($fin); $jour = $jour->addDay()) {
+            if ($jour->lessThan($aujourdhui) && $this->calculJoursOuvres->estOuvre($jour) && ! isset($joursAvecPointage[$jour->toDateString()])) {
+                $jours[] = $jour;
+            }
+        }
+
+        return $jours;
+    }
+
+    /**
+     * Ce que dit le rapport d'un employé pour un jour : le statut, le pointage, le justificatif
+     * déposé et le congé approuvé qui couvre ce jour.
+     *
+     * @return array{statut: StatutPresence, pointage: ?Pointage, justificatif: ?JustificatifAbsence, conge: ?Conge}
+     */
+    public function detailJour(Employe $employe, CarbonImmutable $jour): array
+    {
+        $jour = $jour->startOfDay();
+        $cellule = $this->generer(collect([$employe]), $jour, $jour)[0]['jours'][$jour->toDateString()];
+
+        return [
+            'statut' => $cellule['statut'],
+            'pointage' => $cellule['pointage'],
+            'justificatif' => JustificatifAbsence::query()
+                ->where('employe_id', $employe->id)
+                ->whereDate('date', $jour->toDateString())
+                ->latest('id')
+                ->first(),
+            'conge' => Conge::query()
+                ->where('employe_id', $employe->id)
+                ->where('statut', StatutConge::Acte)
+                ->whereDate('date_debut', '<=', $jour->toDateString())
+                ->whereDate('date_fin', '>=', $jour->toDateString())
+                ->first(),
+        ];
+    }
+
+    /**
+     * Synthèse d'un rapport : effectif, jours de présence rapportés aux jours attendus (présences,
+     * retards, absences, ce qui exclut congés, mises à pied et jours sans données), et totaux.
+     *
+     * @param  array<int, array{totaux: array<string, int>}>  $lignes
+     * @return array{employes: int, jours_presence: int, jours_attendus: int, retards: int, absences: int, absences_justifiees: int, conges: int, mises_a_pied: int, taux_presence: ?float}
+     */
+    public function synthese(array $lignes): array
+    {
+        $somme = fn (string $cle): int => (int) array_sum(array_map(fn (array $ligne) => $ligne['totaux'][$cle], $lignes));
+
+        $joursPresence = $somme('present') + $somme('retard');
+        $joursAttendus = $joursPresence + $somme('absence') + $somme('absence_justifiee');
+
+        return [
+            'employes' => count($lignes),
+            'jours_presence' => $joursPresence,
+            'jours_attendus' => $joursAttendus,
+            'retards' => $somme('retard'),
+            'absences' => $somme('absence'),
+            'absences_justifiees' => $somme('absence_justifiee'),
+            'conges' => $somme('conge'),
+            'mises_a_pied' => $somme('mise_a_pied'),
+            'taux_presence' => $joursAttendus > 0 ? round($joursPresence / $joursAttendus * 100, 1) : null,
+        ];
+    }
+
+    /**
+     * Dates de la période où la pointeuse a été importée : au moins un pointage importé, quel que
+     * soit le périmètre. Un pointage saisi à la main corrige un employé, il ne prouve pas que les
+     * pointages des autres ont été chargés ce jour-là.
+     *
+     * @return array<string, true>
+     */
+    private function joursAvecPointage(CarbonImmutable $debut, CarbonImmutable $fin): array
+    {
+        return Pointage::query()
+            ->where('source', SourcePointage::Import)
+            ->whereDate('date', '>=', $debut->toDateString())
+            ->whereDate('date', '<=', $fin->toDateString())
+            ->where(fn ($q) => $q->whereNotNull('heure_arrivee')->orWhereNotNull('heure_depart'))
+            ->distinct()
+            ->pluck('date')
+            ->mapWithKeys(fn ($date) => [CarbonImmutable::parse($date)->toDateString() => true])
+            ->all();
+    }
+
+    /**
      * Ordre des règles : pointage réel > weekend ou jour férié > mise à pied > congé approuvé > hors période
-     * > en cours (jour courant sans pointage) > absence, justifiée ou non.
+     * > en cours (jour courant sans pointage) > absence justifiée > aucune donnée (personne n'a pointé ce
+     * jour-là) > absence.
      *
      * @param  Collection<int, Conge>  $congesApprouves
      */
@@ -117,6 +302,7 @@ class RapportPresence
         CarbonImmutable $aujourdhui,
         bool $absenceJustifiee = false,
         ?Collection $misesAPied = null,
+        bool $jourSansDonnees = false,
     ): StatutPresence {
         $suspendu = ($misesAPied ?? collect())
             ->contains(fn (EvenementEmploye $evenement) => $evenement->couvre($jour));
@@ -154,6 +340,10 @@ class RapportPresence
             return StatutPresence::EnCours;
         }
 
-        return $absenceJustifiee ? StatutPresence::AbsenceJustifiee : StatutPresence::Absence;
+        if ($absenceJustifiee) {
+            return StatutPresence::AbsenceJustifiee;
+        }
+
+        return $jourSansDonnees ? StatutPresence::AucuneDonnee : StatutPresence::Absence;
     }
 }

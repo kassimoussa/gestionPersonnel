@@ -89,6 +89,7 @@ class EvenementsEmployeTest extends TestCase
 
     public function test_une_mise_a_pied_n_est_pas_une_absence_dans_le_rapport(): void
     {
+        $this->enregistrerLesPointagesDuJour('2026-09-17');
         EvenementEmploye::factory()->for($this->employe)->miseAPied('2026-09-14', '2026-09-16')->create();
 
         $lignes = app(RapportPresence::class)->generer(

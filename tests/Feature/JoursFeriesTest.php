@@ -52,6 +52,7 @@ class JoursFeriesTest extends TestCase
     {
         $employe = Employe::factory()->create(['date_embauche' => '2020-01-01']);
         JourFerie::factory()->create(['date' => '2026-09-16', 'libelle' => 'Fête mobile']);
+        $this->enregistrerLesPointagesDuJour('2026-09-17');
 
         $lignes = app(RapportPresence::class)->generer(
             collect([$employe]),
