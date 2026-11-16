@@ -14,7 +14,16 @@ compte et sont gérés par le service du personnel.
 
 ## Fonctionnalités
 
-- **Tableau de bord** : indicateurs en lecture seule, adaptés à la fonction de l'utilisateur.
+- **Tableau de bord** : ce qu'il y a à faire, selon les droits du compte (DG, service du personnel,
+  paie) : attestations de congé à faire signer, justificatifs à décider, fiches de paie à valider,
+  contrats qui se terminent, fiches à compléter ; la présence de la dernière semaine importée ; et,
+  pour la paie, les variables du mois écoulé (absences, retards, congés sans solde, mises à pied) avec
+  un lien vers le rapport et son export Excel. La file de travail est la même pour tous les comptes
+  d'un même profil. Les cartes prennent la couleur de leur état (le taux de présence passe du vert à
+  l'orange puis au rouge sous 95 % et 90 %), et trois graphiques montrent la tendance : le taux de
+  présence des 8 dernières semaines (une semaine sans pointage importé reste un trou, jamais un 0 %),
+  l'effectif par unité et la masse salariale des 6 derniers mois (affichée dès qu'il y a deux mois de
+  paie dans l'application).
 - **Personnel** : fiche employé (état civil, coordonnées, photo), données sensibles protégées
   (pièce d'identité, CNSS, banque), dossier de pièces (contrat, diplôme, CV, certificat médical…)
   et historique disciplinaire et de carrière (avertissement, mise à pied, promotion, mutation,
@@ -31,7 +40,12 @@ compte et sont gérés par le service du personnel.
   décomptent en jours ouvrés (hors weekend et jours fériés) et se reportent d'une année sur l'autre.
 - **Présence** : import des événements de la pointeuse (CSV) et de son annuaire (xlsx), saisie
   manuelle (qui prévaut sur l'import), rapport d'assiduité (présent, retard, absence, congé, mise
-  à pied…), justificatifs d'absence avec pièce jointe et décision, calendrier des jours fériés.
+  à pied…) paginé, avec synthèse, filtres partageables par adresse, détail du jour au clic et export
+  PDF ou Excel,
+  justificatifs d'absence avec pièce jointe et décision, calendrier des jours fériés. Un jour
+  ouvré sans aucun pointage importé de la pointeuse n'est pas compté en absence : il est signalé
+  « aucune donnée ». L'import de la pointeuse se fait chaque semaine : l'écran d'import garde la
+  période couverte par chaque fichier, et un rappel s'affiche au-delà de sept jours.
 - **Paie** : génération mensuelle de brouillons d'après le contrat, ajustements, validation,
   historique et bulletins PDF. Cotisations CNSS (parts salariale et patronale) et IRPP au barème
   progressif de Djibouti. Préparer et valider la paie sont deux droits distincts.

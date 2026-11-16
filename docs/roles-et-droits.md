@@ -38,6 +38,11 @@ L'application est un outil de **gestion du personnel** : il n'y a pas d'espace p
 pour tout le monde, par le service du personnel. Les comptes sont donc réservés au service du
 personnel, à la direction et à l'administrateur ; la grande majorité des employés n'en a pas.
 
+Le profil *Paie* consulte aussi le rapport de présence (`presence.consulter`), pour reporter les
+absences et retards dans le logiciel de paie, mais ne saisit rien : être responsable d'une unité
+(manager) ouvre la saisie de la présence et des congés de son équipe, un périmètre global sur les
+dossiers ne l'ouvre pas.
+
 Sans aucun droit ni position, un compte ne voit que le tableau de bord, l'organigramme, l'annuaire
 des départements et sa propre page de profil (nom, e-mail, mot de passe).
 

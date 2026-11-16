@@ -64,8 +64,9 @@ class TableauDeBordTest extends TestCase
 
         Livewire::actingAs($compte)
             ->test(Index::class)
-            ->assertSee("Présents aujourd'hui", false)
-            ->assertViewHas('presence', fn ($presence) => $presence['presents'] === 1 && $presence['effectif'] === 2 && $presence['jour_ouvre'])
+            // La présence est celle de la semaine qui finit au dernier jour importé (ici, aujourd'hui).
+            ->assertSee('Présence · semaine du 08/09 au 14/09')
+            ->assertViewHas('presence', fn ($presence) => $presence['dernierJour']->toDateString() === '2026-09-14' && $presence['effectif'] === 2 && $presence['taux'] === 100.0)
             // Le circuit des congés est tenu par le service du personnel : un manager n'y figure pas.
             ->assertViewHas('nombreATraiter', 0)
             ->assertDontSee('Masse salariale');

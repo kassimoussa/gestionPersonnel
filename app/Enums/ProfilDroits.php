@@ -28,7 +28,7 @@ enum ProfilDroits: string
     {
         return match ($this) {
             self::Rh => 'Dossiers, contrats, présence, congés et préparation de la paie. Ne valide pas la paie.',
-            self::Paie => 'Prépare les fiches de paie et consulte les dossiers, sans les modifier.',
+            self::Paie => 'Prépare les fiches de paie, consulte les dossiers et le rapport de présence, sans rien modifier.',
             self::Presence => 'Import de la pointeuse, saisie et rapport de présence.',
             self::Administration => 'Structure, comptes et paramètres, sans accès aux dossiers ni à la paie.',
         };
@@ -52,6 +52,7 @@ enum ProfilDroits: string
             ],
             self::Paie => [
                 Droit::PersonnelConsulter,
+                Droit::PresenceConsulter,
                 Droit::PaiePreparer,
             ],
             self::Presence => [

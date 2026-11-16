@@ -5,12 +5,11 @@ namespace App\Livewire\TableauDeBord;
 use App\Enums\StatutConge;
 use App\Enums\StatutFichePaie;
 use App\Models\Conge;
-use App\Models\Departement;
-use App\Models\Employe;
 use App\Models\FichePaie;
-use App\Models\Pointage;
 use App\Models\User;
-use App\Services\CalculJoursOuvres;
+use App\Services\Pointages\CouvertureImports;
+use App\Services\TableauDeBord\Indicateurs;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Livewire\Attributes\Layout;
@@ -59,26 +58,103 @@ class Index extends Component
             ->get();
     }
 
-    public function render(CalculJoursOuvres $calculJoursOuvres)
+    /**
+     * Le panneau « À traiter » n'a de sens que pour les comptes qui ont au moins une tâche possible.
+     */
+    private function peutVoirLaFile(User $user): bool
+    {
+        return $user->peutEtablirAttestationConge()
+            || $user->peutSaisirPresence()
+            || $user->peutValiderPaie()
+            || $user->peutGererContrats()
+            || $user->peutGererPersonnel()
+            || $user->peutPreparerPaie();
+    }
+
+    /**
+     * Une colonne par semaine : le taux, sa couleur d'état et le lien vers le rapport de la semaine. Une
+     * semaine sans import n'a pas de colonne, seulement un trait.
+     *
+     * @param  list<array{debut: CarbonImmutable, fin: CarbonImmutable, taux: ?float, retards: int, absences: int}>  $semaines
+     * @return list<array{libelle: string, valeur: ?float, texte: string, ton: ?string, infobulle: string, href: string}>
+     */
+    private function pointsDePresence(array $semaines, Indicateurs $indicateurs): array
+    {
+        return array_map(function (array $semaine) use ($indicateurs): array {
+            $periode = 'Semaine du '.$semaine['debut']->format('d/m').' au '.$semaine['fin']->format('d/m');
+
+            return [
+                'libelle' => $semaine['debut']->format('d/m'),
+                'valeur' => $semaine['taux'],
+                'texte' => $semaine['taux'] === null ? '—' : number_format($semaine['taux'], 0).' %',
+                'ton' => $indicateurs->niveauDePresence($semaine['taux']),
+                'infobulle' => $semaine['taux'] === null
+                    ? $periode.' : Aucun pointage importé cette semaine'
+                    : sprintf('%s : %s %% de présence, %d retard(s), %d absence(s)', $periode, number_format($semaine['taux'], 1, ',', ' '), $semaine['retards'], $semaine['absences']),
+                'href' => route('presence.rapport', ['du' => $semaine['debut']->toDateString(), 'au' => $semaine['fin']->toDateString()]),
+            ];
+        }, $semaines);
+    }
+
+    /**
+     * @param  list<array{id: ?int, nom: string, effectif: int}>  $unites
+     * @return list<array{libelle: string, valeur: int, texte: string}>
+     */
+    private function lignesDEffectif(array $unites): array
+    {
+        return array_map(fn (array $unite): array => [
+            'libelle' => $unite['nom'],
+            'valeur' => $unite['effectif'],
+            'texte' => (string) $unite['effectif'],
+        ], $unites);
+    }
+
+    /**
+     * Une colonne par mois, le mois en cours mis en avant. Le brut s'écrit en millions ou en milliers pour
+     * tenir au-dessus de la colonne ; l'infobulle donne le montant exact.
+     *
+     * @param  list<array{annee: int, mois: int, libelle: string, periode: string, brut: ?float, fiches: int, brouillons: int}>  $mois
+     * @return list<array{libelle: string, valeur: ?float, texte: string, ton: ?string, infobulle: string, href: null}>
+     */
+    private function pointsDeMasseSalariale(array $mois): array
+    {
+        $dernier = array_key_last($mois);
+
+        return array_map(function (array $unMois, int $rang) use ($dernier): array {
+            $brut = $unMois['brut'];
+
+            return [
+                'libelle' => $unMois['libelle'],
+                'valeur' => $brut,
+                'texte' => match (true) {
+                    $brut === null => '—',
+                    $brut >= 1_000_000 => number_format($brut / 1_000_000, 1, ',', ' ').' M',
+                    default => number_format($brut / 1_000, 0, ',', ' ').' k',
+                },
+                'ton' => $rang === $dernier ? 'accent' : null,
+                'infobulle' => $brut === null
+                    ? $unMois['periode'].' : aucune fiche de paie'
+                    : sprintf(
+                        '%s : %s brut, %d fiche(s)%s',
+                        $unMois['periode'],
+                        FichePaie::montant($brut),
+                        $unMois['fiches'],
+                        $unMois['brouillons'] > 0 ? sprintf(', dont %d brouillon(s)', $unMois['brouillons']) : '',
+                    ),
+                'href' => null,
+            ];
+        }, $mois, array_keys($mois));
+    }
+
+    public function render(CouvertureImports $couvertureImports, Indicateurs $indicateurs)
     {
         $user = auth()->user();
         $employe = $user->employe;
 
-        $presence = null;
-
-        if ($user->peutConsulterPresence()) {
-            $idsSupervises = $user->employesSupervises()->where('actif', true)->pluck('id');
-
-            $presence = [
-                'presents' => Pointage::query()->whereIn('employe_id', $idsSupervises)->whereDate('date', today())->count(),
-                'effectif' => $idsSupervises->count(),
-                'jour_ouvre' => $calculJoursOuvres->estOuvre(today()),
-            ];
-        }
-
         $paie = null;
 
-        if ($user->estDg()) {
+        // La paie du mois : ceux qui préparent la paie, dont le DG et le service du personnel, en voient le total.
+        if ($user->peutPreparerPaie()) {
             $fichesDuMois = FichePaie::query()->where('annee', now()->year)->where('mois', now()->month);
 
             $paie = [
@@ -89,11 +165,19 @@ class Index extends Component
             ];
         }
 
+        $presence = $user->peutConsulterPresence() ? $indicateurs->presenceDeLaSemaine($user) : null;
+
+        // Rappel de l'import hebdomadaire de la pointeuse, pour ceux qui peuvent le faire.
+        $rappelImport = $user->peutImporterPointages() && $couvertureImports->estEnRetard()
+            ? ['jours' => $couvertureImports->joursDepuisLeDernierImport(), 'dernierJour' => $couvertureImports->dernierJourImporte()]
+            : null;
+
         return view('livewire.tableau-de-bord.index', [
+            'rappelImport' => $rappelImport,
             'utilisateur' => $user,
             'employe' => $employe,
-            'effectifActif' => Employe::query()->where('actif', true)->count(),
-            'nombreUnites' => Departement::query()->count(),
+            'effectifActif' => $user->employesSupervises()->where('actif', true)->count(),
+            'nombreUnites' => $user->departementsSupervises()->count(),
             'nombreATraiter' => $this->demandesDuPerimetre($user)->count(),
             'demandesATraiter' => $this->demandesDuPerimetre($user)
                 ->with('employe.departement')
@@ -103,6 +187,14 @@ class Index extends Component
                 ->get(),
             'dernierActes' => $this->derniersCongesActes($user),
             'presence' => $presence,
+            'niveauPresence' => $presence ? $indicateurs->niveauDePresence($presence['taux']) : null,
+            'pointsDePresence' => $this->pointsDePresence($user->peutConsulterPresence() ? $indicateurs->tendanceDePresence($user) : [], $indicateurs),
+            'lignesDEffectif' => $this->lignesDEffectif($indicateurs->effectifParUnite($user)),
+            'pointsDeMasseSalariale' => $this->pointsDeMasseSalariale($indicateurs->masseSalariale($user)),
+            'enConge' => $user->peutConsulterPersonnel() ? $indicateurs->enCongeAujourdhui($user) : null,
+            'fileDeTravail' => $indicateurs->fileDeTravail($user),
+            'peutVoirLaFile' => $this->peutVoirLaFile($user),
+            'variables' => $user->peutPreparerPaie() && $user->peutConsulterPresence() ? $indicateurs->variablesDuMois($user) : null,
             'paie' => $paie,
         ]);
     }

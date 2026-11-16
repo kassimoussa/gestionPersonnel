@@ -152,13 +152,14 @@ class User extends Authenticatable
     }
 
     /**
-     * Rapport de présence, sur tout l'effectif ou sur son équipe.
+     * Rapport de présence, sur tout l'effectif ou sur son équipe. Être responsable d'une unité
+     * (estManager) ouvre le rapport de son équipe ; un périmètre global sur les dossiers ne suffit pas.
      */
     public function peutConsulterPresence(): bool
     {
         return $this->aLeDroit(Droit::PresenceConsulter)
             || $this->estDg()
-            || $this->departementsSupervises()->exists();
+            || $this->estManager();
     }
 
     /**
@@ -168,7 +169,7 @@ class User extends Authenticatable
     {
         return $this->aLeDroit(Droit::PresenceSaisir)
             || $this->estDg()
-            || $this->departementsSupervises()->exists();
+            || $this->estManager();
     }
 
     /**
@@ -188,7 +189,7 @@ class User extends Authenticatable
     {
         return $this->aLeDroit(Droit::CongesSaisirPourAutrui)
             || $this->estDg()
-            || $this->departementsSupervises()->exists();
+            || $this->estManager();
     }
 
     /**
