@@ -21,10 +21,10 @@ new class extends Component
 @php($parametres = ParametresApplication::courants())
 @php($utilisateur = auth()->user())
 <nav class="flex h-full flex-col border-e border-bordure bg-white" aria-label="Navigation principale">
-    <div class="flex h-16 shrink-0 items-center px-5">
-        <a href="{{ route('dashboard') }}" wire:navigate class="flex min-w-0 items-center gap-3 rounded-lg">
+    <div class="sidebar-entete flex h-16 shrink-0 items-center px-5">
+        <a href="{{ route('dashboard') }}" wire:navigate class="flex min-w-0 items-center gap-3 rounded-lg" title="{{ $parametres->nom_application }}">
             <x-application-logo />
-            <span class="truncate text-base font-semibold text-ink">{{ $parametres->nom_application }}</span>
+            <span class="sidebar-libelle truncate text-base font-semibold text-ink">{{ $parametres->nom_application }}</span>
         </a>
     </div>
 
@@ -78,10 +78,36 @@ new class extends Component
         @endif
     </div>
 
+    {{-- Réduire la barre à ses icônes : écrans larges seulement, l'état est gardé par le navigateur. --}}
+    <div class="hidden shrink-0 px-3 pb-2 lg:block"
+         x-data="{
+             reduite: false,
+             init() {
+                 try { this.reduite = localStorage.getItem('sidebar-reduite') === '1'; } catch (e) {}
+                 this.appliquer();
+             },
+             appliquer() {
+                 if (this.reduite) { document.documentElement.dataset.sidebar = 'reduite'; } else { delete document.documentElement.dataset.sidebar; }
+             },
+             basculer() {
+                 this.reduite = ! this.reduite;
+                 this.appliquer();
+                 try { localStorage.setItem('sidebar-reduite', this.reduite ? '1' : '0'); } catch (e) {}
+             },
+         }">
+        <button type="button" @click="basculer()" class="lien-sidebar w-full" :title="reduite ? 'Agrandir le menu' : 'Réduire le menu'" :aria-label="reduite ? 'Agrandir le menu' : 'Réduire le menu'" :aria-expanded="(! reduite).toString()">
+            <x-icone nom="chevron-double-left" x-show="! reduite" />
+            <x-icone nom="chevron-double-right" x-show="reduite" style="display: none" />
+            <span x-text="reduite ? 'Agrandir le menu' : 'Réduire le menu'">Réduire le menu</span>
+        </button>
+    </div>
+
     <div class="shrink-0 border-t border-bordure p-3">
-        <div class="flex items-center gap-3 rounded-lg px-2 py-2">
-            <x-avatar :nom="$utilisateur->name" :photo="$utilisateur->employe?->photoUrl()" />
-            <a href="{{ route('profile') }}" wire:navigate class="min-w-0 flex-1 rounded" title="Mon profil">
+        <div class="sidebar-utilisateur flex items-center gap-3 rounded-lg px-2 py-2">
+            <a href="{{ route('profile') }}" wire:navigate class="shrink-0 rounded-full" aria-label="Mon profil" title="{{ $utilisateur->name }}">
+                <x-avatar :nom="$utilisateur->name" :photo="$utilisateur->employe?->photoUrl()" />
+            </a>
+            <a href="{{ route('profile') }}" wire:navigate class="sidebar-libelle min-w-0 flex-1 rounded" title="Mon profil">
                 <p class="truncate text-sm font-semibold text-ink" x-data="{{ json_encode(['name' => $utilisateur->name]) }}" x-text="name" x-on:profile-updated.window="name = $event.detail.name"></p>
                 <p class="truncate text-xs text-tertiaire">{{ $utilisateur->email }}</p>
             </a>

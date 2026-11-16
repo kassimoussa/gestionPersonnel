@@ -13,6 +13,11 @@
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
         <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
+        <script>
+            // Barre latérale réduite : l'état gardé par le navigateur est lu avant l'affichage, pour éviter un saut de mise en page.
+            try { if (localStorage.getItem('sidebar-reduite') === '1') { document.documentElement.dataset.sidebar = 'reduite'; } } catch (e) {}
+        </script>
+
         @include('partials.variables-theme', ['parametres' => $parametres])
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     </head>
@@ -20,7 +25,7 @@
         <div class="min-h-screen lg:flex" x-data="{ menuOuvert: false }" @keydown.escape.window="menuOuvert = false">
             <div x-show="menuOuvert" x-transition.opacity class="fixed inset-0 z-30 lg:hidden" style="display: none; background-color: rgba(16, 24, 40, 0.5);" @click="menuOuvert = false" aria-hidden="true"></div>
 
-            <aside class="fixed inset-y-0 start-0 z-40 w-72 transition-transform duration-200 lg:sticky lg:top-0 lg:h-screen lg:w-64 lg:shrink-0 lg:translate-x-0" :class="menuOuvert ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'">
+            <aside class="fixed inset-y-0 start-0 z-40 w-72 transition-transform duration-200 barre-laterale lg:sticky lg:top-0 lg:h-screen lg:shrink-0 lg:translate-x-0" :class="menuOuvert ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'">
                 <livewire:layout.navigation />
             </aside>
 
