@@ -1,0 +1,22 @@
+# Surcharge de démonstration : l'application lit une base SQLite fictive (storage/app/demo.sqlite) au lieu de
+# la base de travail MySQL, qui n'est ni lue ni modifiée.
+#
+#   Passer en démonstration :
+#     docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --force-recreate app scheduler nginx
+#   Revenir au travail normal :
+#     docker compose up -d --force-recreate app scheduler nginx
+#
+# (nginx est recréé aussi : il garde l'adresse du conteneur PHP qu'il a connue au démarrage.)
+
+x-base-demo: &base-demo
+  DB_CONNECTION: sqlite
+  DB_DATABASE: /var/www/html/storage/app/demo.sqlite
+  # Jamais de synchronisation de la pointeuse sur les données fictives : de vrais badges y seraient rattachés à
+  # des employés inventés (le conteneur « scheduler » la lance chaque minute dès qu'elle est active dans .env).
+  POINTEUSE_SYNCHRO_ACTIVE: "false"
+
+services:
+  app:
+    environment: *base-demo
+  scheduler:
+    environment: *base-demo

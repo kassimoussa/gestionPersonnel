@@ -30,7 +30,10 @@ compte et sont gérés par le service du personnel.
   formation…). Une attestation de travail, numérotée et gardée au registre avec celles du congé,
   se délivre depuis la fiche ou la liste des employés en poste.
 - **Structure** : départements hiérarchiques (Direction, Division, Département, Service) avec
-  responsable, et organigramme exportable en PDF.
+  responsable, et organigramme exportable en PDF. Chaque employé est aussi rattaché à une
+  **antenne** (le siège ou une antenne régionale), simple information de localisation tenue par le
+  service du personnel : filtre de la liste des employés et du rapport de présence (Excel et PDF
+  compris), effectif par antenne au tableau de bord.
 - **Contrats** : CDI, CDD, stage, consultant, avec le salaire de base qui alimente la paie.
 - **Congés** : congé annuel, maladie, sans solde, événement familial. L'employé rapporte sa
   lettre de demande visée par son chef ; le service du personnel la saisit, ce qui établit
@@ -44,8 +47,11 @@ compte et sont gérés par le service du personnel.
   PDF ou Excel,
   justificatifs d'absence avec pièce jointe et décision, calendrier des jours fériés. Un jour
   ouvré sans aucun pointage importé de la pointeuse n'est pas compté en absence : il est signalé
-  « aucune donnée ». L'import de la pointeuse se fait chaque semaine : l'écran d'import garde la
-  période couverte par chaque fichier, et un rappel s'affiche au-delà de sept jours.
+  « aucune donnée ». Un employé **dispensé de pointage** (case de sa fiche) ne badge pas : il n'est
+  compté ni présent, ni en retard, ni absent, et le rapport indique qui est dispensé. L'import de la pointeuse se fait chaque semaine : l'écran d'import garde la
+  période couverte par chaque fichier, et un rappel s'affiche au-delà de sept jours. En option, les
+  pointages se **synchronisent automatiquement chaque minute** avec le logiciel de la pointeuse
+  (ZKBio Time / BioTime) : voir `docs/synchronisation-pointeuse.md`.
 - **Paie** : génération mensuelle de brouillons d'après le contrat, ajustements, validation,
   historique et bulletins PDF. Cotisations CNSS (parts salariale et patronale) et IRPP au barème
   progressif de Djibouti. Préparer et valider la paie sont deux droits distincts.
@@ -133,7 +139,10 @@ Les tests utilisent SQLite en mémoire (voir `phpunit.xml`) et ne touchent pas �
 | --- | --- |
 | `conges:accumuler-soldes` | Crédite les jours de congé du mois à chaque employé actif. Planifiée le 1er de chaque mois, sans doublon. |
 | `conges:regulariser-soldes` | Complète les soldes manquants jusqu'au mois en cours. |
+| `employes:importer-liste fichier.xlsx` | Aligne les fiches employés sur la liste officielle : sans `--appliquer`, simple simulation ; avec, supprime les anciennes fiches et les comptes (sauf administrateurs) et crée celles de la liste. Faire une sauvegarde avant. |
 | `pointeuse:importer-annuaire fichier.xlsx` | Crée les fiches employés depuis l'annuaire de la pointeuse (`--simulation` pour tester). |
+| `pointeuse:tester-connexion` | Vérifie la connexion au logiciel de la pointeuse et montre les pointages du jour, sans rien enregistrer. |
+| `pointeuse:synchroniser [--jours=N]` | Importe les pointages du jour (et des N jours précédents) depuis le logiciel de la pointeuse ; planifié chaque minute. |
 | `roles:assigner-admin email` | Attribue le rôle administrateur à un compte existant. |
 
 ## Configuration métier
