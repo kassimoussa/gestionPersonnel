@@ -69,7 +69,7 @@
                             <label for="departement-responsable" class="etiquette">{{ $editId !== null && $editId === $directionGeneraleId ? 'Directeur général' : 'Responsable' }}</label>
                             <div class="champ-icone">
                                 <x-icone nom="user" />
-                                <select id="departement-responsable" wire:model="responsable_id" class="champ">
+                                <select id="departement-responsable" wire:model="responsable_id" class="champ" @disabled($editId !== null && $editId === $directionGeneraleId && ! $estAdmin)>
                                     <option value="">Aucun (poste vacant)</option>
                                     @foreach($employesPossibles as $employe)
                                         <option value="{{ $employe->id }}">{{ $employe->nomComplet() }}</option>
@@ -77,7 +77,7 @@
                                 </select>
                             </div>
                             @if($editId !== null && $editId === $directionGeneraleId)
-                                <p class="aide">Cette unité est la Direction générale : son responsable reçoit les droits du DG (validation des congés, paie).</p>
+                                <p class="aide">Cette unité est la Direction générale : son responsable reçoit les droits du DG (validation des congés, paie).@unless($estAdmin) Seul un administrateur le désigne.@endunless</p>
                             @endif
                             @error('responsable_id') <p class="erreur">{{ $message }}</p> @enderror
                         </div>

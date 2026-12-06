@@ -1,7 +1,9 @@
 <?php
 
 use App\Livewire\Actions\Logout;
+use App\Models\User;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\ValidationException;
 use Livewire\Volt\Component;
 
 new class extends Component
@@ -17,7 +19,16 @@ new class extends Component
             'password' => ['required', 'string', 'current_password'],
         ]);
 
-        tap(Auth::user(), $logout(...))->delete();
+        $compte = Auth::user();
+
+        // L'application doit toujours compter un administrateur : le dernier ne se supprime pas lui-même.
+        if ($compte->estAdmin() && ! User::role(User::ROLE_ADMIN)->whereKeyNot($compte->id)->exists()) {
+            throw ValidationException::withMessages([
+                'password' => 'Vous êtes le dernier administrateur : nommez-en un autre avant de supprimer ce compte.',
+            ]);
+        }
+
+        tap($compte, $logout(...))->delete();
 
         $this->redirect('/', navigate: true);
     }

@@ -90,13 +90,13 @@
                 </div>
                 <div>
                     <label for="direction_generale_id" class="etiquette">Direction générale</label>
-                    <select id="direction_generale_id" wire:model="direction_generale_id" class="champ max-w-md">
+                    <select id="direction_generale_id" wire:model="direction_generale_id" class="champ max-w-md" @disabled(! $estAdmin)>
                         <option value="">Aucune</option>
                         @foreach($directions as $direction)
                             <option value="{{ $direction->id }}">{{ $direction->nom }} · {{ $direction->responsable?->nomComplet() ?? 'poste vacant' }}</option>
                         @endforeach
                     </select>
-                    <p class="aide">Pour changer de directeur, modifiez le responsable de cette unité dans Départements.</p>
+                    <p class="aide">Pour changer de directeur, modifiez le responsable de cette unité dans Départements.@unless($estAdmin) Seul un administrateur désigne la Direction générale.@endunless</p>
                     @error('direction_generale_id') <p class="erreur">{{ $message }}</p> @enderror
                 </div>
             </section>

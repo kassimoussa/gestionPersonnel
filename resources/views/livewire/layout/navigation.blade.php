@@ -37,22 +37,27 @@ new class extends Component
             <x-lien-sidebar :href="route('employes.index')" :actif="request()->routeIs('employes.*')" icone="users">Employés</x-lien-sidebar>
         @endif
         <x-lien-sidebar :href="route('departements.index')" :actif="request()->routeIs('departements.*')" icone="building-office-2">Départements</x-lien-sidebar>
-        @if($utilisateur->peutGererContrats())
+        @if($utilisateur->peutGererLesAntennes())
+            <x-lien-sidebar :href="route('antennes.index')" :actif="request()->routeIs('antennes.*')" icone="map-pin">Antennes</x-lien-sidebar>
+        @endif
+        @if($utilisateur->peutConsulterContrats())
             <x-lien-sidebar :href="route('contrats.index')" :actif="request()->routeIs('contrats.*')" icone="document-text">Contrats</x-lien-sidebar>
         @endif
 
-        @if($utilisateur->peutSaisirCongePourAutrui())
+        @if($utilisateur->peutConsulterConges())
             <p class="titre-sidebar">Congés</p>
             <x-lien-sidebar :href="route('conges.personnel')" :actif="request()->routeIs('conges.personnel')" icone="calendar-days">Congés du personnel</x-lien-sidebar>
         @endif
 
-        @if($utilisateur->peutConsulterPresence() || $utilisateur->peutSaisirPresence() || $utilisateur->peutImporterPointages())
+        @if($utilisateur->peutConsulterPresence() || $utilisateur->peutSaisirPresence() || $utilisateur->peutGererLesJustificatifs() || $utilisateur->peutImporterPointages())
             <p class="titre-sidebar">Présence</p>
             @if($utilisateur->peutConsulterPresence())
                 <x-lien-sidebar :href="route('presence.rapport')" :actif="request()->routeIs('presence.rapport')" icone="chart-bar">Rapport de présence</x-lien-sidebar>
             @endif
             @if($utilisateur->peutSaisirPresence())
                 <x-lien-sidebar :href="route('presence.saisie')" :actif="request()->routeIs('presence.saisie')" icone="clock">Saisie manuelle</x-lien-sidebar>
+            @endif
+            @if($utilisateur->peutGererLesJustificatifs())
                 <x-lien-sidebar :href="route('presence.justificatifs')" :actif="request()->routeIs('presence.justificatifs')" icone="document-text">Justificatifs d'absence</x-lien-sidebar>
             @endif
             @if($utilisateur->peutImporterPointages())
@@ -60,10 +65,14 @@ new class extends Component
             @endif
         @endif
 
-        @if($utilisateur->peutPreparerPaie())
+        @if($utilisateur->peutPreparerPaie() || $utilisateur->peutConsulterPaie())
             <p class="titre-sidebar">Paie</p>
-            <x-lien-sidebar :href="route('paie.generation')" :actif="request()->routeIs('paie.generation')" icone="pencil-square">Génération de la paie</x-lien-sidebar>
-            <x-lien-sidebar :href="route('paie.historique')" :actif="request()->routeIs('paie.historique')" icone="document-duplicate">Historique de la paie</x-lien-sidebar>
+            @if($utilisateur->peutPreparerPaie())
+                <x-lien-sidebar :href="route('paie.generation')" :actif="request()->routeIs('paie.generation')" icone="pencil-square">Génération de la paie</x-lien-sidebar>
+            @endif
+            @if($utilisateur->peutConsulterPaie())
+                <x-lien-sidebar :href="route('paie.historique')" :actif="request()->routeIs('paie.historique')" icone="document-duplicate">Historique de la paie</x-lien-sidebar>
+            @endif
         @endif
 
         @if($utilisateur->aLeDroit(Droit::ComptesGerer) || $utilisateur->aLeDroit(Droit::ParametresGerer))

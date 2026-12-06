@@ -31,7 +31,7 @@ class Historique extends Component
 
     public function mount(): void
     {
-        $this->authorize('preparer', FichePaie::class);
+        $this->authorize('consulter', FichePaie::class);
 
         $this->annee = now()->year;
         $this->mois = now()->month;

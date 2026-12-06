@@ -10,6 +10,8 @@ use App\Models\Employe;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
+use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 /**
@@ -31,6 +33,40 @@ class DroitsTest extends TestCase
         foreach (['/employes', '/contrats', '/conges/personnel', '/presence/rapport', '/presence/saisie', '/presence/import', '/paie/generation', '/paie/historique', '/comptes', '/parametres'] as $url) {
             $this->actingAs($admin)->get($url)->assertOk();
         }
+    }
+
+    public function test_le_droit_valider_les_conges_n_existe_plus(): void
+    {
+        $this->assertNull(Droit::tryFrom('conges.valider'));
+        $this->assertNotContains('conges.valider', Droit::valeurs());
+        $this->assertFalse(method_exists(User::class, 'peutValiderConges'));
+        $this->assertFalse(method_exists(User::class, 'peutValiderCongesEnDernierRessort'));
+
+        // Le circuit des congés reste conduit, de la saisie à la signature, par « Établir l'attestation ».
+        $this->assertContains(Droit::CongesAttestation, Droit::parGroupe()[Droit::GROUPE_CONGES]);
+        $this->assertCount(4, Droit::parGroupe()[Droit::GROUPE_CONGES]);
+    }
+
+    public function test_la_migration_retire_l_ancien_droit_des_comptes_et_du_role_administrateur(): void
+    {
+        $this->creerCompteAdmin();
+        $ancien = Permission::findOrCreate('conges.valider', 'web');
+        Role::findByName(User::ROLE_ADMIN, 'web')->givePermissionTo($ancien);
+        $compte = $this->creerCompteAvecDroits(Droit::PersonnelConsulter);
+        $compte->givePermissionTo($ancien);
+        $this->assertSame(['conges.valider', 'personnel.consulter'], collect($compte->fresh()->droitsAttribues())->sort()->values()->all());
+
+        (require glob(database_path('migrations/*_retirer_le_droit_conges_valider.php'))[0])->up();
+
+        $this->assertDatabaseMissing('permissions', ['name' => 'conges.valider']);
+        $this->assertDatabaseMissing('model_has_permissions', ['permission_id' => $ancien->id]);
+        $this->assertDatabaseMissing('role_has_permissions', ['permission_id' => $ancien->id]);
+        // Les autres droits du compte ne bougent pas, et son formulaire s'enregistre sans erreur.
+        $this->assertSame([Droit::PersonnelConsulter->value], $compte->fresh()->droitsAttribues());
+        Livewire::actingAs($this->creerCompteAdmin())->test(ComptesIndex::class)
+            ->call('editer', $compte->id)
+            ->call('enregistrer')
+            ->assertHasNoErrors();
     }
 
     public function test_un_compte_sans_droit_n_accede_a_rien(): void
@@ -58,7 +94,7 @@ class DroitsTest extends TestCase
         Livewire::actingAs($this->creerCompteAdmin())
             ->test(ComptesIndex::class)
             ->call('editer', $compte->id)
-            ->assertSee('Consulter les dossiers du personnel')
+            ->assertSee('Consulter la liste des employés')
             ->set('droits', [Droit::PersonnelConsulter->value, Droit::PresenceSaisir->value])
             ->call('enregistrer')
             ->assertHasNoErrors();
@@ -66,7 +102,7 @@ class DroitsTest extends TestCase
         $compte->refresh();
         $this->assertTrue($compte->aLeDroit(Droit::PersonnelConsulter));
         $this->assertTrue($compte->aLeDroit(Droit::PresenceSaisir));
-        $this->assertFalse($compte->aLeDroit(Droit::ContratsGerer));
+        $this->assertFalse($compte->aLeDroit(Droit::ContratsConsulter));
 
         $this->actingAs($compte)->get('/employes')->assertOk();
         $this->actingAs($compte)->get('/presence/saisie')->assertOk();
@@ -93,14 +129,14 @@ class DroitsTest extends TestCase
 
     public function test_retirer_un_droit_ferme_l_acces_correspondant(): void
     {
-        $compte = $this->creerCompteAvecDroits(Droit::PersonnelConsulter, Droit::ContratsGerer);
+        $compte = $this->creerCompteAvecDroits(Droit::PersonnelConsulter, Droit::ContratsConsulter);
 
         $this->actingAs($compte)->get('/contrats')->assertOk();
 
         Livewire::actingAs($this->creerCompteAdmin())
             ->test(ComptesIndex::class)
             ->call('editer', $compte->id)
-            ->assertSet('droits', [Droit::PersonnelConsulter->value, Droit::ContratsGerer->value])
+            ->assertSet('droits', [Droit::PersonnelConsulter->value, Droit::ContratsConsulter->value])
             ->set('droits', [Droit::PersonnelConsulter->value])
             ->call('enregistrer')
             ->assertHasNoErrors();
@@ -112,7 +148,7 @@ class DroitsTest extends TestCase
     public function test_seul_un_administrateur_attribue_les_droits(): void
     {
         $gestionnaire = $this->creerCompteAvecDroits(Droit::ComptesGerer);
-        $compte = $this->creerCompteAvecDroits(Droit::PersonnelConsulter);
+        $compte = User::factory()->create();
 
         // Il gère bien les comptes...
         $this->actingAs($gestionnaire)->get('/comptes')->assertOk();
@@ -121,7 +157,7 @@ class DroitsTest extends TestCase
             ->test(ComptesIndex::class)
             ->call('nouveau')
             ->assertSee('Seul un administrateur attribue les droits')
-            ->assertDontSee('Consulter les dossiers du personnel')
+            ->assertDontSee('Consulter la liste des employés')
             ->call('appliquerProfil', ProfilDroits::Rh->value)
             ->assertForbidden();
 
@@ -136,7 +172,7 @@ class DroitsTest extends TestCase
 
         $compte->refresh();
         $this->assertFalse($compte->estAdmin());
-        $this->assertSame([Droit::PersonnelConsulter->value], $compte->droitsAttribues());
+        $this->assertSame([], $compte->droitsAttribues());
     }
 
     public function test_les_droits_s_ajoutent_aux_positions_de_l_organigramme(): void

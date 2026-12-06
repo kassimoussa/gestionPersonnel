@@ -9,7 +9,7 @@ class FichePaiePolicy
 {
     /**
      * Préparer la paie : génération des brouillons, ajustement des primes et indemnités,
-     * suppression d'un brouillon, consultation de l'historique (RH et DG).
+     * suppression d'un brouillon.
      */
     public function preparer(User $user): bool
     {
@@ -26,11 +26,19 @@ class FichePaiePolicy
     }
 
     /**
-     * Consulter ou télécharger un bulletin : les comptes qui préparent la paie.
+     * Ouvrir l'historique des fiches de paie.
+     */
+    public function consulter(User $user): bool
+    {
+        return $user->peutConsulterPaie();
+    }
+
+    /**
+     * Consulter ou télécharger un bulletin : les comptes qui consultent la paie.
      * Le bulletin est remis à l'agent par le service du personnel.
      */
     public function voir(User $user, FichePaie $fiche): bool
     {
-        return $user->peutPreparerPaie();
+        return $user->peutConsulterPaie();
     }
 }

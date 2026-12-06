@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\Droit;
 use App\Livewire\Departement\Index as DepartementIndex;
 use App\Livewire\Parametres\Index as ParametresIndex;
 use App\Models\Departement;
@@ -87,6 +88,56 @@ class DirectionGeneraleTest extends TestCase
         ParametresApplication::courants()->update(['direction_generale_id' => null]);
 
         $this->assertFalse($this->compteAncien->fresh()->estDg());
+    }
+
+    public function test_un_gestionnaire_de_structure_ne_designe_pas_le_directeur_general(): void
+    {
+        $employeIntrus = Employe::factory()->create();
+        $intrus = $this->creerCompteAvecDroits(Droit::StructureGerer);
+        $intrus->update(['employe_id' => $employeIntrus->id]);
+        $responsableActuel = $this->directionGenerale->responsable_id;
+
+        // Se nommer responsable de la Direction générale ferait de lui le directeur général.
+        Livewire::actingAs($intrus)->test(DepartementIndex::class)
+            ->call('editer', $this->directionGenerale->id)
+            ->set('responsable_id', $employeIntrus->id)
+            ->call('enregistrer')
+            ->assertHasErrors(['responsable_id']);
+
+        $this->assertSame($responsableActuel, $this->directionGenerale->fresh()->responsable_id);
+        $this->assertFalse($intrus->fresh()->estDg());
+
+        // Il ne supprime pas non plus la Direction générale, ce qui ôterait ses droits au directeur.
+        Livewire::actingAs($intrus)->test(DepartementIndex::class)->call('supprimer', $this->directionGenerale->id)->assertForbidden();
+        $this->assertModelExists($this->directionGenerale);
+
+        // Le reste de l'unité reste à sa portée : le nom, tant que le responsable ne change pas.
+        Livewire::actingAs($intrus)->test(DepartementIndex::class)
+            ->call('editer', $this->directionGenerale->id)
+            ->set('nom', 'Direction générale de l\'ANEFIP')
+            ->call('enregistrer')
+            ->assertHasNoErrors();
+        $this->assertSame('Direction générale de l\'ANEFIP', $this->directionGenerale->fresh()->nom);
+    }
+
+    public function test_un_gestionnaire_de_parametres_ne_change_pas_la_direction_generale(): void
+    {
+        $autreDirection = Departement::factory()->create(['nom' => 'Direction financière']);
+        $gestionnaire = $this->creerCompteAvecDroits(Droit::ParametresGerer);
+
+        Livewire::actingAs($gestionnaire)->test(ParametresIndex::class)
+            ->set('direction_generale_id', $autreDirection->id)
+            ->call('enregistrer')
+            ->assertHasErrors(['direction_generale_id']);
+        $this->assertSame($this->directionGenerale->id, ParametresApplication::courants()->direction_generale_id);
+
+        // Les autres réglages restent à sa portée.
+        Livewire::actingAs($gestionnaire)->test(ParametresIndex::class)
+            ->set('nom_application', 'RH ANEFIP')
+            ->call('enregistrer')
+            ->assertHasNoErrors();
+        $this->assertSame('RH ANEFIP', ParametresApplication::courants()->nom_application);
+        $this->assertSame($this->directionGenerale->id, ParametresApplication::courants()->direction_generale_id);
     }
 
     public function test_la_direction_generale_choisie_dans_les_parametres_doit_etre_une_direction(): void

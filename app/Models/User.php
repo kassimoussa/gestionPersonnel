@@ -56,12 +56,15 @@ class User extends Authenticatable
     }
 
     /**
-     * L'administrateur a tous les droits ; les autres comptes ont ceux que
-     * l'administrateur leur a attribués dans « Comptes utilisateurs ».
+     * L'administrateur a tous les droits. Le directeur général a ceux de tous les modules de gestion, sans
+     * l'administration de l'application. Les autres comptes ont ceux que l'administrateur leur a attribués
+     * dans « Comptes utilisateurs ».
      */
     public function aLeDroit(Droit $droit): bool
     {
-        return $this->estAdmin() || $this->checkPermissionTo($droit->value, 'web');
+        return $this->estAdmin()
+            || $this->checkPermissionTo($droit->value, 'web')
+            || ($droit->groupe() !== Droit::GROUPE_ADMINISTRATION && $this->estDg());
     }
 
     /**
@@ -100,30 +103,60 @@ class User extends Authenticatable
     }
 
     /**
-     * Gestion des dossiers du personnel.
+     * Compte dont seul un administrateur modifie l'accès : l'administrateur, le directeur général, un manager
+     * et tout compte qui porte des droits attribués. Le reprendre (mot de passe, adresse, fiche liée) donnerait
+     * ses droits.
      */
-    public function peutGererPersonnel(): bool
+    public function estProtege(): bool
     {
-        return $this->aLeDroit(Droit::PersonnelGerer) || $this->estDg();
+        return $this->estAdmin()
+            || $this->estDg()
+            || $this->estManager()
+            || $this->permissions()->exists();
     }
 
+    // Employés
+
     /**
-     * Consultation des dossiers : les habilités sur tout l'effectif,
-     * les managers sur leur équipe.
+     * La liste des employés : les habilités sur tout l'effectif, les managers sur leur équipe.
      */
     public function peutConsulterPersonnel(): bool
     {
-        return $this->peutGererPersonnel()
-            || $this->aLeDroit(Droit::PersonnelConsulter)
-            || $this->estManager();
+        return $this->aLeDroit(Droit::PersonnelConsulter) || $this->estManager();
     }
 
     /**
-     * Contrats et salaires, qui alimentent le calcul de la paie.
+     * Ouvrir la fiche détaillée : les habilités, et les managers pour leur équipe. Le périmètre se contrôle à part
+     * (voir EmployePolicy).
      */
-    public function peutGererContrats(): bool
+    public function peutVoirLesFiches(): bool
     {
-        return $this->aLeDroit(Droit::ContratsGerer) || $this->estDg();
+        return $this->aLeDroit(Droit::PersonnelFiche) || $this->estManager();
+    }
+
+    public function peutCreerEmploye(): bool
+    {
+        return $this->aLeDroit(Droit::PersonnelCreer);
+    }
+
+    public function peutModifierEmploye(): bool
+    {
+        return $this->aLeDroit(Droit::PersonnelModifier);
+    }
+
+    public function peutDesactiverEmploye(): bool
+    {
+        return $this->aLeDroit(Droit::PersonnelDesactiver);
+    }
+
+    public function peutSupprimerEmploye(): bool
+    {
+        return $this->aLeDroit(Droit::PersonnelSupprimer);
+    }
+
+    public function peutDelivrerAttestationTravail(): bool
+    {
+        return $this->aLeDroit(Droit::PersonnelAttestationTravail);
     }
 
     /**
@@ -131,7 +164,60 @@ class User extends Authenticatable
      */
     public function peutVoirDonneesSensibles(): bool
     {
-        return $this->aLeDroit(Droit::PersonnelDonneesSensibles) || $this->estDg();
+        return $this->aLeDroit(Droit::PersonnelDonneesSensibles);
+    }
+
+    /**
+     * Pièces du dossier d'un employé : contrat signé, diplômes, courriers.
+     */
+    public function peutGererLesPieces(): bool
+    {
+        return $this->aLeDroit(Droit::PersonnelPieces);
+    }
+
+    /**
+     * Dossier disciplinaire : sanctions et faits de carrière.
+     */
+    public function peutGererLaDiscipline(): bool
+    {
+        return $this->aLeDroit(Droit::PersonnelDiscipline);
+    }
+
+    public function peutGererLesAntennes(): bool
+    {
+        return $this->aLeDroit(Droit::AntennesGerer);
+    }
+
+    // Contrats : ils portent les salaires qui alimentent la paie.
+
+    public function peutConsulterContrats(): bool
+    {
+        return $this->aLeDroit(Droit::ContratsConsulter);
+    }
+
+    public function peutCreerContrat(): bool
+    {
+        return $this->aLeDroit(Droit::ContratsCreer);
+    }
+
+    public function peutModifierContrat(): bool
+    {
+        return $this->aLeDroit(Droit::ContratsModifier);
+    }
+
+    public function peutSupprimerContrat(): bool
+    {
+        return $this->aLeDroit(Droit::ContratsSupprimer);
+    }
+
+    // Paie
+
+    /**
+     * Historique des fiches de paie et bulletins.
+     */
+    public function peutConsulterPaie(): bool
+    {
+        return $this->aLeDroit(Droit::PaieConsulter);
     }
 
     /**
@@ -139,27 +225,26 @@ class User extends Authenticatable
      */
     public function peutPreparerPaie(): bool
     {
-        return $this->aLeDroit(Droit::PaiePreparer) || $this->estDg();
+        return $this->aLeDroit(Droit::PaiePreparer);
     }
 
     /**
-     * Validation de la paie : elle engage les montants, d'où sa séparation
-     * d'avec la préparation.
+     * Validation de la paie : elle engage les montants, d'où sa séparation d'avec la préparation.
      */
     public function peutValiderPaie(): bool
     {
-        return $this->aLeDroit(Droit::PaieValider) || $this->estDg();
+        return $this->aLeDroit(Droit::PaieValider);
     }
 
+    // Présence
+
     /**
-     * Rapport de présence, sur tout l'effectif ou sur son équipe. Être responsable d'une unité
-     * (estManager) ouvre le rapport de son équipe ; un périmètre global sur les dossiers ne suffit pas.
+     * Rapport de présence, sur tout l'effectif ou sur son équipe. Être responsable d'une unité (estManager)
+     * ouvre le rapport de son équipe ; un périmètre global sur la liste des employés ne suffit pas.
      */
     public function peutConsulterPresence(): bool
     {
-        return $this->aLeDroit(Droit::PresenceConsulter)
-            || $this->estDg()
-            || $this->estManager();
+        return $this->aLeDroit(Droit::PresenceConsulter) || $this->estManager();
     }
 
     /**
@@ -167,9 +252,15 @@ class User extends Authenticatable
      */
     public function peutSaisirPresence(): bool
     {
-        return $this->aLeDroit(Droit::PresenceSaisir)
-            || $this->estDg()
-            || $this->estManager();
+        return $this->aLeDroit(Droit::PresenceSaisir) || $this->estManager();
+    }
+
+    /**
+     * Justificatifs d'absence : les enregistrer, les accepter ou les refuser.
+     */
+    public function peutGererLesJustificatifs(): bool
+    {
+        return $this->aLeDroit(Droit::PresenceJustificatifs) || $this->estManager();
     }
 
     /**
@@ -177,45 +268,43 @@ class User extends Authenticatable
      */
     public function peutImporterPointages(): bool
     {
-        return $this->aLeDroit(Droit::PresenceImporter) || $this->estDg();
+        return $this->aLeDroit(Droit::PresenceImporter);
+    }
+
+    // Congés
+
+    /**
+     * La liste des congés et les soldes, sur tout l'effectif ou sur son équipe.
+     */
+    public function peutConsulterConges(): bool
+    {
+        return $this->aLeDroit(Droit::CongesConsulter) || $this->estManager();
     }
 
     /**
-     * Déposer une demande de congé au nom d'un employé : tant que tout le personnel
-     * n'a pas de compte, les habilités et les managers saisissent les demandes
-     * reçues sur papier pour leur périmètre.
+     * Déposer une demande de congé au nom d'un employé : tant que tout le personnel n'a pas de compte, les
+     * habilités et les managers saisissent les demandes reçues sur papier pour leur périmètre.
      */
     public function peutSaisirCongePourAutrui(): bool
     {
-        return $this->aLeDroit(Droit::CongesSaisirPourAutrui)
-            || $this->estDg()
-            || $this->estManager();
+        return $this->aLeDroit(Droit::CongesSaisirPourAutrui) || $this->estManager();
     }
 
     /**
-     * Établir l'attestation de congé : le service du personnel la prépare
-     * (« pour attribution »), le directeur général la signe.
+     * Corriger à la main le solde de congé d'un employé, dans son formulaire.
+     */
+    public function peutCorrigerLeSoldeConge(): bool
+    {
+        return $this->aLeDroit(Droit::CongesSolde);
+    }
+
+    /**
+     * Conduire le circuit des congés : établir l'attestation (le service du personnel la prépare « pour
+     * attribution »), enregistrer la signature du directeur général qui acte le congé, ou refuser la demande.
      */
     public function peutEtablirAttestationConge(): bool
     {
-        return $this->aLeDroit(Droit::CongesAttestation) || $this->estDg();
-    }
-
-    /**
-     * Dernière étape du circuit des congés.
-     */
-    public function peutValiderCongesEnDernierRessort(): bool
-    {
-        return $this->aLeDroit(Droit::CongesValider) || $this->estDg();
-    }
-
-    /**
-     * File de validation des congés : le manager pour son unité,
-     * la direction pour la dernière étape.
-     */
-    public function peutValiderConges(): bool
-    {
-        return $this->peutValiderCongesEnDernierRessort() || $this->estManager();
+        return $this->aLeDroit(Droit::CongesAttestation);
     }
 
     /**
@@ -261,8 +350,6 @@ class User extends Authenticatable
      */
     private function aPerimetreGlobal(): bool
     {
-        return $this->estDg()
-            || $this->aLeDroit(Droit::PersonnelConsulter)
-            || $this->aLeDroit(Droit::PersonnelGerer);
+        return $this->aLeDroit(Droit::PersonnelConsulter);
     }
 }

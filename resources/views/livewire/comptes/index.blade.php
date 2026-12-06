@@ -88,10 +88,13 @@
                                         <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
                                             @foreach($droitsDuGroupe as $droit)
                                                 <label class="choix">
-                                                    <input type="checkbox" wire:model="droits" value="{{ $droit->value }}">
+                                                    <input type="checkbox" wire:model.live="droits" value="{{ $droit->value }}">
                                                     <span class="min-w-0">
                                                         <span class="choix-titre">{{ $droit->libelle() }}</span>
                                                         <span class="choix-description">{{ $droit->description() }}</span>
+                                                        @if($droit->implique() !== [])
+                                                            <span class="choix-description">Suppose : {{ collect($droit->implique())->map(fn ($suppose) => '« '.$suppose->libelle().' »')->join(', ') }}.</span>
+                                                        @endif
                                                     </span>
                                                 </label>
                                             @endforeach
@@ -167,10 +170,14 @@
                         <td class="secondaire">{{ $compte->created_at?->format('d/m/Y') }}</td>
                         <td class="actions">
                             <div class="actions-icones">
+                            @can('gerer', $compte)
                             <x-bouton-icone icone="pencil-square" libelle="Modifier" wire:click="editer({{ $compte->id }})" />
                             @unless($compte->is(auth()->user()))
                                 <x-bouton-icone icone="trash" libelle="Supprimer le compte" variante="danger" wire:click="supprimer({{ $compte->id }})" wire:confirm="Supprimer le compte de {{ $compte->name }} ? La fiche employé est conservée." />
                             @endunless
+                            @else
+                                <span class="text-xs text-tertiaire" title="Seul un administrateur modifie ce compte.">Administrateur requis</span>
+                            @endcan
                             </div>
                         </td>
                     </tr>

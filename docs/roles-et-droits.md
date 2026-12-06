@@ -15,23 +15,50 @@ Trois choses déterminent ce qu'un compte peut faire.
 
 ## Le catalogue des droits
 
-| Groupe | Droit | Ce qu'il ouvre |
-| --- | --- | --- |
-| Personnel | `personnel.consulter` | Dossiers de tout l'effectif, et périmètre global en présence et en congés |
-| Personnel | `personnel.gerer` | Créer, modifier et désactiver une fiche |
-| Personnel | `personnel.donnees-sensibles` | Pièce d'identité, CNSS, banque |
-| Personnel | `contrats.gerer` | Contrats et salaires |
-| Congés | `conges.saisir-pour-autrui` | Saisir la demande de congé d'un employé |
-| Congés | `conges.valider` | Enregistrer la signature du directeur général, qui acte le congé |
-| Congés | `conges.attestation` | Établir l'attestation (aussitôt à la saisie) et enregistrer la signature du directeur général |
-| Présence | `presence.consulter` | Rapport de présence |
-| Présence | `presence.saisir` | Saisie et correction des pointages |
-| Présence | `presence.importer` | Import du fichier de la pointeuse |
-| Paie | `paie.preparer` | Générer et ajuster les brouillons, historique, tous les bulletins |
-| Paie | `paie.valider` | Valider les fiches de paie |
-| Administration | `structure.gerer` | Structure des départements |
-| Administration | `comptes.gerer` | Créer et modifier les comptes, sans attribuer de droits |
-| Administration | `parametres.gerer` | Paramètres de l'application et calendrier des jours fériés |
+Chaque module a ses droits propres : voir, créer, modifier, désactiver… ne vont pas ensemble. Un droit
+ne vaut que pour ce qu'il dit. Cocher un droit dans *Comptes utilisateurs* coche aussi ceux qu'il suppose
+(colonne « Suppose »), de proche en proche : on ne crée pas une fiche sans pouvoir ouvrir la liste.
+
+| Module | Droit | Ce qu'il ouvre | Suppose |
+| --- | --- | --- | --- |
+| Personnel | `personnel.consulter` | La liste des employés (nom, matricule, poste, département, antenne, statut) et le choix d'un employé dans les autres écrans. Périmètre global ; **n'ouvre pas la fiche détaillée** | |
+| Personnel | `personnel.fiche` | La fiche détaillée : identité complète, coordonnées, contact d'urgence, congés, présence du mois | consulter |
+| Personnel | `personnel.creer` | Créer une fiche (l'employé est créé actif) | consulter |
+| Personnel | `personnel.modifier` | Modifier une fiche existante, sans changer son statut ni son compteur de congé | consulter |
+| Personnel | `personnel.desactiver` | Désactiver et réactiver un employé (liste ou interrupteur du formulaire) | consulter |
+| Personnel | `personnel.supprimer` | Supprimer une fiche sans fiche de paie | consulter |
+| Personnel | `personnel.attestation-travail` | Délivrer et télécharger les attestations de travail | consulter |
+| Personnel | `personnel.donnees-sensibles` | Pièce d'identité, CNSS, banque, et contrat sur la fiche | consulter |
+| Personnel | `personnel.pieces` | Consulter, ajouter et retirer les pièces du dossier | fiche |
+| Personnel | `personnel.discipline` | Consulter et consigner sanctions et faits de carrière | fiche |
+| Personnel | `antennes.gerer` | Créer, modifier, désactiver et supprimer les antennes | |
+| Contrats | `contrats.consulter` | La liste des contrats et des salaires | |
+| Contrats | `contrats.creer` | Enregistrer un contrat | consulter |
+| Contrats | `contrats.modifier` | Modifier un contrat | consulter |
+| Contrats | `contrats.supprimer` | Supprimer un contrat | consulter |
+| Congés | `conges.consulter` | La liste des congés, les soldes et leur export | personnel.consulter |
+| Congés | `conges.saisir-pour-autrui` | Saisir une demande de congé pour un employé, retirer une demande ouverte | conges.consulter |
+| Congés | `conges.attestation` | Conduire le circuit : établir l'attestation, enregistrer la signature du directeur général qui acte le congé, refuser | conges.consulter |
+| Congés | `conges.solde` | Corriger à la main le solde de congé d'un employé, dans son formulaire (avec « modifier » ou « créer ») | conges.consulter |
+| Présence | `presence.consulter` | Rapport de présence et ses exports, dont l'export des absences | personnel.consulter |
+| Présence | `presence.saisir` | Saisie et correction des pointages | personnel.consulter |
+| Présence | `presence.justificatifs` | Enregistrer, accepter ou refuser les justificatifs d'absence | personnel.consulter |
+| Présence | `presence.importer` | Import du fichier de la pointeuse | |
+| Paie | `paie.consulter` | Historique de la paie, bulletins PDF, indicateurs de masse salariale | |
+| Paie | `paie.preparer` | Générer, ajuster et supprimer les brouillons | consulter |
+| Paie | `paie.valider` | Valider les fiches de paie | consulter |
+| Administration | `structure.gerer` | Structure des départements, sauf la désignation du directeur général (administrateur) | |
+| Administration | `comptes.gerer` | Créer les comptes et gérer les comptes ordinaires, sans attribuer de droits ni toucher aux comptes protégés | |
+| Administration | `parametres.gerer` | Paramètres de l'application et calendrier des jours fériés, sauf l'unité de la Direction générale (administrateur) | |
+
+Les droits `personnel.gerer` et `contrats.gerer`, trop larges, ont été remplacés par les droits ci-dessus : la
+migration `convertir_les_droits_par_module` a donné à chaque compte existant les droits séparés qui reproduisent
+exactement ses accès d'avant (qui consultait les dossiers garde la fiche détaillée, qui gérait les fiches garde
+création, modification, désactivation et suppression, et la correction du solde de congé). L'administrateur peut
+ensuite les retirer un à un.
+
+**Le directeur général** a tous les droits des modules de gestion (tous sauf ceux du groupe Administration), du
+poste lui-même : `User::aLeDroit()`. **L'administrateur** a tous les droits.
 
 L'application est un outil de **gestion du personnel** : il n'y a pas d'espace personnel. Aucun
 écran « mes congés », « mes absences » ou « mes bulletins » : tout est traité de la même manière
@@ -39,9 +66,9 @@ pour tout le monde, par le service du personnel. Les comptes sont donc réservé
 personnel, à la direction et à l'administrateur ; la grande majorité des employés n'en a pas.
 
 Le profil *Paie* consulte aussi le rapport de présence (`presence.consulter`), pour reporter les
-absences et retards dans le logiciel de paie, mais ne saisit rien : être responsable d'une unité
-(manager) ouvre la saisie de la présence et des congés de son équipe, un périmètre global sur les
-dossiers ne l'ouvre pas.
+absences et retards dans le logiciel de paie, mais ne saisit rien et n'ouvre pas les fiches détaillées :
+il voit la liste des employés. Être responsable d'une unité (manager) ouvre la saisie de la présence et
+des congés de son équipe ; un périmètre global sur la liste des employés ne l'ouvre pas.
 
 Sans aucun droit ni position, un compte ne voit que le tableau de bord, l'organigramme, l'annuaire
 des départements et sa propre page de profil (nom, e-mail, mot de passe).
@@ -51,9 +78,10 @@ des départements et sa propre page de profil (nom, e-mail, mot de passe).
 | Fonction | Compte sans droit | Manager | Directeur général | Administrateur |
 | --- | --- | --- | --- | --- |
 | Tableau de bord, organigramme, annuaire des départements, son profil | oui | oui | oui | oui |
-| Consulter les dossiers | non | son équipe | tous | tous |
-| Créer, modifier, désactiver une fiche | non | non | oui | oui |
+| Consulter la liste des employés | non | son équipe | tous | tous |
+| Créer, modifier, désactiver, supprimer une fiche | non | non | oui | oui |
 | Données sensibles, contrats et salaires | non | non | oui | oui |
+| Gérer les antennes | non | non | oui | oui |
 | Ouvrir la fiche détaillée d'un employé | non | son équipe | tous | tous |
 | Voir et télécharger les pièces du dossier | non | non | oui | oui |
 | Ajouter ou retirer une pièce du dossier | non | non | oui | oui |
@@ -114,7 +142,8 @@ Tant que le congé n'est pas acté, les jours sont réservés sans être décomp
 
 Désactiver un employé (case « Employé actif » ou action *Désactiver*) coupe l'accès de son compte :
 la connexion est refusée et une session déjà ouverte est fermée au premier écran protégé
-(middleware `compte.actif`). Le compte est conservé, ainsi que le dossier de l'employé — congés,
+(middleware `compte.actif`, aussi rejoué sur les actions d'une page déjà ouverte, déclaré dans
+`AppServiceProvider`). Le compte est conservé, ainsi que le dossier de l'employé — congés,
 présence et bulletins. Réactiver l'employé rétablit l'accès.
 
 ## Attribuer les droits
@@ -124,6 +153,14 @@ présence et bulletins. Réactiver l'employé rétablit l'accès.
 - Retirer une case ferme l'accès correspondant à la connexion suivante de la personne.
 - Un compte à qui l'on donne `comptes.gerer` peut créer des comptes mais pas distribuer de droits :
   cette partie du formulaire ne s'affiche que pour un administrateur.
+- **Comptes protégés.** Changer le mot de passe, l'adresse ou la fiche liée d'un compte, c'est en prendre les
+  accès. Seul un administrateur modifie ou supprime un compte d'administrateur, de directeur général, de
+  manager ou qui porte des droits attribués (`UserPolicy::gerer`, `User::estProtege()`). Un gestionnaire de
+  comptes gère les comptes ordinaires, mais ne lie pas un compte à la fiche du directeur général.
+- **Désigner le directeur général** revient à lui donner tous ses droits : seul un administrateur nomme le
+  responsable de la Direction générale (écran *Départements*), la supprime ou choisit son unité (*Paramètres*).
+  Les détenteurs de `structure.gerer` et `parametres.gerer` modifient le reste.
 - En ligne de commande pour le premier administrateur :
   `docker compose exec app php artisan roles:assigner-admin admin@rh.test`
-- Il doit toujours rester au moins un administrateur : l'application refuse de retirer le dernier.
+- Il doit toujours rester au moins un administrateur : l'application refuse de retirer le dernier, et le
+  dernier administrateur ne peut pas non plus supprimer son compte depuis son profil.

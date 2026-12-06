@@ -1,6 +1,8 @@
 <x-page titre="Contrats" sous-titre="Types de contrat, dates et salaire de base de chaque employé.">
     <x-slot name="actions">
-        <button wire:click="nouveau" class="bouton-principal"><x-icone nom="plus" class="h-4 w-4" />Ajouter un contrat</button>
+        @if($peutCreer)
+            <button wire:click="nouveau" class="bouton-principal"><x-icone nom="plus" class="h-4 w-4" />Ajouter un contrat</button>
+        @endif
     </x-slot>
 
     @if($formulaireOuvert)
@@ -74,7 +76,9 @@
                     <x-entete-triable colonne="date_debut" :tri="$tri" :sens="$sens">Début</x-entete-triable>
                     <x-entete-triable colonne="date_fin" :tri="$tri" :sens="$sens">Fin</x-entete-triable>
                     <x-entete-triable colonne="salaire_base" :tri="$tri" :sens="$sens" class="montant">Salaire de base</x-entete-triable>
-                    <th class="actions">Actions</th>
+                    @if($peutModifier || $peutSupprimer)
+                        <th class="actions">Actions</th>
+                    @endif
                 </tr>
             </thead>
             <tbody>
@@ -90,12 +94,18 @@
                         <td class="secondaire">{{ $contrat->date_debut?->format('d/m/Y') }}</td>
                         <td class="secondaire">{{ $contrat->date_fin ? $contrat->date_fin->format('d/m/Y') : 'En cours' }}</td>
                         <td class="montant">{{ number_format($contrat->salaire_base, 2, ',', ' ') }}</td>
-                        <td class="actions">
-                            <div class="actions-icones">
-                                <x-bouton-icone icone="pencil-square" libelle="Modifier" wire:click="editer({{ $contrat->id }})" />
-                                <x-bouton-icone icone="trash" libelle="Supprimer" variante="danger" wire:click="supprimer({{ $contrat->id }})" wire:confirm="Êtes-vous sûr de vouloir supprimer ce contrat ?" />
-                            </div>
-                        </td>
+                        @if($peutModifier || $peutSupprimer)
+                            <td class="actions">
+                                <div class="actions-icones">
+                                    @if($peutModifier)
+                                        <x-bouton-icone icone="pencil-square" libelle="Modifier" wire:click="editer({{ $contrat->id }})" />
+                                    @endif
+                                    @if($peutSupprimer)
+                                        <x-bouton-icone icone="trash" libelle="Supprimer" variante="danger" wire:click="supprimer({{ $contrat->id }})" wire:confirm="Êtes-vous sûr de vouloir supprimer ce contrat ?" />
+                                    @endif
+                                </div>
+                            </td>
+                        @endif
                     </tr>
                 @empty
                     <tr>

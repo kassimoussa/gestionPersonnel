@@ -41,6 +41,7 @@ class Index extends Component
             'types' => TypeDepartement::cases(),
             'typeChoisi' => TypeDepartement::tryFrom($this->type),
             'peutGerer' => auth()->user()->aLeDroit(Droit::StructureGerer),
+            'estAdmin' => auth()->user()->estAdmin(),
             'directionGeneraleId' => ParametresApplication::courants()->direction_generale_id,
         ]);
     }
@@ -114,6 +115,16 @@ class Index extends Component
 
         $existant = $this->editId ? Departement::findOrFail($this->editId) : null;
 
+        // Nommer le responsable de la Direction générale fait un directeur général : l'administrateur seul le fait.
+        if ($existant !== null
+            && $this->estLaDirectionGenerale($existant)
+            && ! auth()->user()->estAdmin()
+            && (int) $donnees['responsable_id'] !== (int) $existant->responsable_id) {
+            throw ValidationException::withMessages([
+                'responsable_id' => 'Seul un administrateur désigne le directeur général.',
+            ]);
+        }
+
         $this->verifierAbsenceDeCycle($existant, $donnees['parent_departement_id']);
 
         $parent = $donnees['parent_departement_id'] !== null
@@ -131,12 +142,22 @@ class Index extends Component
     {
         $this->autoriserGestion();
 
-        Departement::findOrFail($id)->delete();
+        $departement = Departement::findOrFail($id);
+
+        // Supprimer la Direction générale ôterait ses droits au directeur : l'administrateur seul le fait.
+        abort_if($this->estLaDirectionGenerale($departement) && ! auth()->user()->estAdmin(), 403, 'Seul un administrateur supprime la Direction générale.');
+
+        $departement->delete();
     }
 
     public function annuler(): void
     {
         $this->resetForm();
+    }
+
+    private function estLaDirectionGenerale(Departement $departement): bool
+    {
+        return (int) ParametresApplication::courants()->direction_generale_id === (int) $departement->id;
     }
 
     /**

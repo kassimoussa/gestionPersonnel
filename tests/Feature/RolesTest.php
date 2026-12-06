@@ -53,7 +53,7 @@ class RolesTest extends TestCase
             ->test(EmployeIndex::class)
             ->assertSee('Moussa Equipe')
             ->assertDontSee('Hodan Ailleurs')
-            ->assertSee('Leur modification revient au service RH')
+            ->assertSee('Leur modification revient au service du personnel')
             ->assertDontSee('Ajouter un employé')
             ->assertDontSeeHtml("editer({$membre->id})")
             ->call('nouveau')

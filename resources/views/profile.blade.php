@@ -9,7 +9,9 @@
                             <p class="text-base font-semibold text-ink">{{ auth()->user()->employe->nomComplet() }}</p>
                             <p class="text-sm text-tertiaire">{{ collect([auth()->user()->employe->poste, auth()->user()->employe->departement?->nom])->filter()->join(' · ') ?: 'Fiche du personnel' }}</p>
                         </div>
-                        <a href="{{ route('employes.fiche', auth()->user()->employe) }}" wire:navigate class="bouton-secondaire">Voir ma fiche</a>
+                        @can('voirLaFiche', auth()->user()->employe)
+                            <a href="{{ route('employes.fiche', auth()->user()->employe) }}" wire:navigate class="bouton-secondaire">Voir ma fiche</a>
+                        @endcan
                     </div>
                 </div>
             @endif

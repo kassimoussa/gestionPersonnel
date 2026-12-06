@@ -8,48 +8,59 @@ use App\Models\User;
 class EmployePolicy
 {
     /**
-     * Ouvrir l'écran des dossiers du personnel : les gestionnaires (RH, DG, administrateur)
-     * et les managers, qui y voient leur équipe en lecture seule.
+     * Ouvrir la liste des employés : les comptes habilités, et les managers, qui y voient leur équipe.
      */
     public function consulter(User $user): bool
     {
         return $user->peutConsulterPersonnel();
     }
 
-    /**
-     * Créer, modifier, activer ou supprimer une fiche.
-     */
-    public function gerer(User $user): bool
+    public function creer(User $user): bool
     {
-        return $user->peutGererPersonnel();
+        return $user->peutCreerEmploye();
+    }
+
+    public function modifier(User $user): bool
+    {
+        return $user->peutModifierEmploye();
     }
 
     /**
-     * Voir le détail d'une fiche : les gestionnaires pour tout le monde,
-     * un manager pour les employés de ses unités.
+     * Désactiver ou réactiver un employé, depuis la liste ou avec l'interrupteur du formulaire.
+     */
+    public function desactiver(User $user): bool
+    {
+        return $user->peutDesactiverEmploye();
+    }
+
+    public function supprimer(User $user): bool
+    {
+        return $user->peutSupprimerEmploye();
+    }
+
+    /**
+     * Voir la fiche détaillée d'un employé : les comptes qui ont ce droit, et un manager pour son équipe.
      */
     public function voir(User $user, Employe $employe): bool
     {
-        return $user->peutGererPersonnel()
-            || ($user->employe !== null && $user->employe->estManagerDe($employe));
+        return $user->peutVoirLesFiches()
+            && $user->employesSupervises()->whereKey($employe->id)->exists();
     }
 
     /**
-     * Délivrer une attestation de travail : les comptes qui gèrent le personnel, pour un employé
-     * en poste. L'application ne garde pas de date de départ à attester.
+     * Délivrer une attestation de travail : les comptes qui ont ce droit, pour un employé en poste.
+     * L'application ne garde pas de date de départ à attester.
      */
     public function delivrerAttestationTravail(User $user, Employe $employe): bool
     {
-        return $user->peutGererPersonnel() && $employe->actif;
+        return $user->peutDelivrerAttestationTravail() && $employe->actif;
     }
 
     /**
-     * Ouvrir la fiche détaillée d'un employé : les comptes du service, pour les
-     * agents de leur périmètre.
+     * Ouvrir la fiche détaillée d'un employé de son périmètre.
      */
     public function voirLaFiche(User $user, Employe $employe): bool
     {
-        return $user->peutConsulterPersonnel()
-            && $user->employesSupervises()->whereKey($employe->id)->exists();
+        return $this->voir($user, $employe);
     }
 }

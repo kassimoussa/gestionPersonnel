@@ -18,7 +18,7 @@ class DocumentEmployePolicy
      */
     public function consulterCeuxDe(User $user, Employe $employe): bool
     {
-        return $user->peutVoirDonneesSensibles();
+        return $user->peutGererLesPieces();
     }
 
     public function telecharger(User $user, DocumentEmploye $document): bool
@@ -32,7 +32,7 @@ class DocumentEmployePolicy
      */
     public function ajouterPour(User $user, Employe $employe): bool
     {
-        return $user->peutGererPersonnel() && $user->peutVoirDonneesSensibles();
+        return $user->peutGererLesPieces();
     }
 
     public function supprimer(User $user, DocumentEmploye $document): bool

@@ -108,6 +108,7 @@ class Index extends Component
 
         return view('livewire.parametres.index', [
             'parametres' => ParametresApplication::courants(),
+            'estAdmin' => auth()->user()->estAdmin(),
             'directions' => Departement::query()->where('type', TypeDepartement::Direction)->with('responsable')->orderBy('nom')->get(),
             'nomsJours' => self::NOMS_JOURS,
             'apercuCouleur' => $accent,
@@ -158,6 +159,14 @@ class Index extends Component
             'jours_weekend.max' => 'Il doit rester au moins un jour ouvré dans la semaine.',
             'direction_generale_id.exists' => 'La Direction générale doit être une unité de type Direction.',
         ]);
+
+        // Choisir l'unité de la Direction générale désigne le directeur général : l'administrateur seul le fait.
+        if (! auth()->user()->estAdmin()
+            && (int) $donnees['direction_generale_id'] !== (int) ParametresApplication::courants()->direction_generale_id) {
+            throw ValidationException::withMessages([
+                'direction_generale_id' => 'Seul un administrateur désigne la Direction générale.',
+            ]);
+        }
 
         if (count(array_unique($donnees['jours_weekend'])) >= 7) {
             throw ValidationException::withMessages(['jours_weekend' => 'Il doit rester au moins un jour ouvré dans la semaine.']);

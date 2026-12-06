@@ -82,6 +82,35 @@ class ProfileTest extends TestCase
         $this->assertNull($user->fresh());
     }
 
+    public function test_le_dernier_administrateur_ne_peut_pas_supprimer_son_compte(): void
+    {
+        $admin = $this->creerCompteAdmin();
+
+        Volt::actingAs($admin)->test('profile.delete-user-form')
+            ->set('password', 'password')
+            ->call('deleteUser')
+            ->assertHasErrors('password')
+            ->assertNoRedirect();
+
+        $this->assertNotNull($admin->fresh());
+        $this->assertTrue($admin->fresh()->estAdmin());
+    }
+
+    public function test_un_administrateur_peut_supprimer_son_compte_s_il_en_reste_un_autre(): void
+    {
+        $admin = $this->creerCompteAdmin();
+        $autre = $this->creerCompteAdmin();
+
+        Volt::actingAs($admin)->test('profile.delete-user-form')
+            ->set('password', 'password')
+            ->call('deleteUser')
+            ->assertHasNoErrors()
+            ->assertRedirect('/');
+
+        $this->assertNull($admin->fresh());
+        $this->assertNotNull($autre->fresh());
+    }
+
     public function test_correct_password_must_be_provided_to_delete_account(): void
     {
         $user = User::factory()->create();

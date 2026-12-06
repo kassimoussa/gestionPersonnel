@@ -18,7 +18,7 @@ class Index extends Component
 
     public function mount(): void
     {
-        $this->authorize('gerer', Contrat::class);
+        $this->authorize('consulter', Contrat::class);
     }
 
     public bool $formulaireOuvert = false;
@@ -38,6 +38,9 @@ class Index extends Component
     public function render()
     {
         return view('livewire.contrat.index', [
+            'peutCreer' => auth()->user()->can('creer', Contrat::class),
+            'peutModifier' => auth()->user()->can('modifier', Contrat::class),
+            'peutSupprimer' => auth()->user()->can('supprimer', Contrat::class),
             'contrats' => $this->appliquerTri(Contrat::with('employe'))->get(),
             'employes' => Employe::orderBy('nom')->get(),
             'employesTrouves' => $this->employesTrouves(),
@@ -77,14 +80,14 @@ class Index extends Component
 
     public function nouveau(): void
     {
-        $this->authorize('gerer', Contrat::class);
+        $this->authorize('creer', Contrat::class);
         $this->resetForm();
         $this->formulaireOuvert = true;
     }
 
     public function editer(int $id): void
     {
-        $this->authorize('gerer', Contrat::class);
+        $this->authorize('modifier', Contrat::class);
         $contrat = Contrat::findOrFail($id);
         $this->editId = $contrat->id;
         $this->employe_id = $contrat->employe_id;
@@ -97,7 +100,7 @@ class Index extends Component
 
     public function enregistrer(): void
     {
-        $this->authorize('gerer', Contrat::class);
+        $this->authorize($this->editId ? 'modifier' : 'creer', Contrat::class);
         $this->date_fin = $this->date_fin ?: null;
 
         $donnees = $this->validate([
@@ -115,7 +118,7 @@ class Index extends Component
 
     public function supprimer(int $id): void
     {
-        $this->authorize('gerer', Contrat::class);
+        $this->authorize('supprimer', Contrat::class);
         Contrat::findOrFail($id)->delete();
     }
 

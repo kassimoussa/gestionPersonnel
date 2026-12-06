@@ -7,8 +7,10 @@ use App\Enums\ProfilDroits;
 use App\Livewire\Concerns\RechercheEmploye;
 use App\Livewire\Concerns\TriDeListe;
 use App\Models\Employe;
+use App\Models\ParametresApplication;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
@@ -100,13 +102,17 @@ class Index extends Component
     }
 
     /**
-     * Seules les fiches non encore liées à un compte sont proposées.
+     * Seules les fiches non encore liées à un compte sont proposées, et celle du directeur général seulement
+     * à un administrateur : lier un compte à cette fiche en fait le directeur général.
      */
     protected function employesRecherchables(): Builder
     {
         $liees = User::query()->whereNotNull('employe_id')->where('id', '!=', $this->editId ?? 0)->pluck('employe_id');
 
-        return Employe::query()->whereNotIn('id', $liees)->with('departement');
+        return Employe::query()
+            ->whereNotIn('id', $liees)
+            ->when(! auth()->user()->estAdmin(), fn (Builder $query) => $query->whereKeyNot($this->idDuDirecteurGeneral() ?? 0))
+            ->with('departement');
     }
 
     /**
@@ -133,6 +139,8 @@ class Index extends Component
         $this->resetForm();
 
         $compte = User::findOrFail($id);
+        Gate::authorize('gerer', $compte);
+
         $this->editId = $compte->id;
         $this->name = $compte->name;
         $this->email = $compte->email;
@@ -153,6 +161,15 @@ class Index extends Component
         $this->droits = ProfilDroits::from($profil)->valeursDroits();
     }
 
+    /**
+     * Cocher un droit coche aussi ceux qu'il suppose (créer une fiche suppose d'ouvrir la liste des employés) ;
+     * décocher un droit que d'autres supposent le laisse coché.
+     */
+    public function updatedDroits(): void
+    {
+        $this->droits = Droit::completer($this->droits);
+    }
+
     public function retirerTousLesDroits(): void
     {
         $this->autoriserAttribution();
@@ -167,6 +184,10 @@ class Index extends Component
         $this->employe_id = $this->employe_id ?: null;
 
         $compte = $this->editId ? User::findOrFail($this->editId) : new User;
+
+        if ($compte->exists) {
+            Gate::authorize('gerer', $compte);
+        }
 
         // Sans le droit de les attribuer, on ne touche ni au rôle administrateur ni aux droits.
         if (! $this->peutAttribuerDroits()) {
@@ -185,6 +206,12 @@ class Index extends Component
         ], [
             'employe_id.unique' => 'Cette fiche employé est déjà liée à un autre compte.',
         ]);
+
+        if (! auth()->user()->estAdmin() && $donnees['employe_id'] !== null && (int) $donnees['employe_id'] === $this->idDuDirecteurGeneral()) {
+            throw ValidationException::withMessages([
+                'employe_id' => 'Seul un administrateur lie un compte à la fiche du directeur général.',
+            ]);
+        }
 
         if ($compte->exists && $compte->estAdmin() && ! $donnees['admin'] && $this->estDernierAdmin($compte)) {
             throw ValidationException::withMessages([
@@ -214,7 +241,7 @@ class Index extends Component
         // Un administrateur a tous les droits : ses cases individuelles sont conservées
         // telles quelles, pour qu'il les retrouve si son rôle lui est retiré.
         if (! $donnees['admin']) {
-            $compte->syncPermissions($donnees['droits'] ?? []);
+            $compte->syncPermissions(Droit::completer($donnees['droits'] ?? []));
         }
 
         $this->resetForm();
@@ -225,6 +252,7 @@ class Index extends Component
         $this->autoriser();
 
         $compte = User::findOrFail($id);
+        Gate::authorize('gerer', $compte);
 
         if ($compte->is(auth()->user())) {
             $this->addError('suppression', 'Vous ne pouvez pas supprimer votre propre compte depuis cet écran.');
@@ -244,6 +272,16 @@ class Index extends Component
     public function annuler(): void
     {
         $this->resetForm();
+    }
+
+    /**
+     * La fiche du directeur général : le compte qui lui est lié porte les droits de la direction.
+     */
+    private function idDuDirecteurGeneral(): ?int
+    {
+        $identifiant = ParametresApplication::courants()->directionGenerale?->responsable_id;
+
+        return $identifiant === null ? null : (int) $identifiant;
     }
 
     private function estDernierAdmin(User $compte): bool

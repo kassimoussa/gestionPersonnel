@@ -14,7 +14,7 @@ class EvenementEmployePolicy
 {
     public function consulterCeuxDe(User $user, Employe $employe): bool
     {
-        return $user->peutVoirDonneesSensibles();
+        return $user->peutGererLaDiscipline();
     }
 
     /**
@@ -23,7 +23,7 @@ class EvenementEmployePolicy
      */
     public function enregistrerPour(User $user, Employe $employe): bool
     {
-        return $user->peutGererPersonnel() && $user->peutVoirDonneesSensibles();
+        return $user->peutGererLaDiscipline();
     }
 
     public function supprimer(User $user, EvenementEmploye $evenement): bool

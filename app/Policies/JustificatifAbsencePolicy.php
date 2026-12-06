@@ -62,7 +62,7 @@ class JustificatifAbsencePolicy
      */
     private function couvre(User $user, Employe $employe): bool
     {
-        return $user->peutSaisirPresence()
+        return $user->peutGererLesJustificatifs()
             && $user->employesSupervises()->whereKey($employe->id)->exists();
     }
 }
