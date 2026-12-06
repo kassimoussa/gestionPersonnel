@@ -89,6 +89,16 @@
                     <dd class="mt-1 text-sm text-ink">{{ $employe->departement?->nom ?? 'Sans unité' }}<span class="sous-ligne">Responsable : {{ $employe->departement?->responsable?->nomComplet() ?? 'poste vacant' }}</span></dd>
                 </div>
                 <div>
+                    <dt class="text-xs font-medium text-tertiaire">Antenne</dt>
+                    <dd class="mt-1 text-sm text-ink">
+                        @if($employe->antenne)
+                            {{ $employe->antenne->nom }}@if($employe->antenne->localite)<span class="sous-ligne">{{ $employe->antenne->localite }}</span>@endif
+                        @else
+                            <span class="text-tertiaire">Antenne non renseignée</span>
+                        @endif
+                    </dd>
+                </div>
+                <div>
                     <dt class="text-xs font-medium text-tertiaire">Date d'embauche</dt>
                     <dd class="mt-1 text-sm text-ink">{{ $employe->date_embauche?->format('d/m/Y') ?? '—' }}</dd>
                 </div>
@@ -196,6 +206,9 @@
 
         <div class="panneau">
             <p class="panneau-titre">Présence · {{ $libelleMois }}</p>
+            @if($employe->dispense_pointage)
+                <p class="mt-4 text-sm text-tertiaire"><x-badge variante="info" :point="false">Dispensé de pointage</x-badge> L'employé ne badge pas : la présence n'est pas suivie, ni retard ni absence.</p>
+            @else
             <div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
                 <div class="rounded-lg bg-fond p-3 text-center">
                     <p class="text-xs text-tertiaire">Présences</p>
@@ -221,6 +234,7 @@
             @unless($employe->actif)
                 <p class="mt-3 text-sm text-tertiaire">Employé inactif : la présence n'est plus suivie.</p>
             @endunless
+            @endif
         </div>
     </div>
 
@@ -329,7 +343,7 @@
                                 <td class="actions">
                                     <div class="actions-icones">
                                         @if($evenement->aUnePiece())
-                                            <x-bouton-icone icone="document-text" libelle="Ouvrir la décision" :href="route('employes.evenement.piece', $evenement)" />
+                                            <x-visionneuse-piece icone="document-text" libelle="Ouvrir la décision" :url="route('employes.evenement.piece', $evenement)" :chemin="$evenement->fichier_path" :nom="$evenement->fichier_nom ?? 'Décision'" />
                                         @endif
                                         @if($peutEnregistrerUnEvenement)
                                             <x-bouton-icone icone="trash" libelle="Retirer du dossier" variante="danger" wire:click="supprimerEvenement({{ $evenement->id }})" wire:confirm="Retirer cet événement du dossier ? La pièce jointe sera supprimée." />
@@ -468,7 +482,7 @@
                                 </td>
                                 <td class="actions">
                                     <div class="actions-icones">
-                                        <x-bouton-icone icone="arrow-down-tray" libelle="Télécharger" :href="route('employes.document', $document)" />
+                                        <x-visionneuse-piece icone="document-text" libelle="Ouvrir la pièce" :url="route('employes.document', $document)" :chemin="$document->fichier_path" :nom="$document->fichier_nom" />
                                         @if($peutAjouterUnDocument)
                                             <x-bouton-icone icone="trash" libelle="Retirer du dossier" variante="danger" wire:click="supprimerDocument({{ $document->id }})" wire:confirm="Retirer « {{ $document->libelle }} » du dossier ? Le fichier sera supprimé." />
                                         @endif

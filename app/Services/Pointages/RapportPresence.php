@@ -32,8 +32,8 @@ class RapportPresence
     public function __construct(private CalculJoursOuvres $calculJoursOuvres) {}
 
     /**
-     * Le rapport tel qu'un utilisateur le consulte : les employés actifs de son périmètre,
-     * restreints au département choisi et à la recherche, avec la synthèse de tout ce périmètre.
+     * Le rapport tel qu'un utilisateur le consulte : les employés actifs de son périmètre, hors dispensés de pointage,
+     * restreints au département et à l'antenne choisis et à la recherche, avec la synthèse de tout ce périmètre.
      * Le filtre « anomalies » ne retire des lignes que pour l'affichage : la synthèse garde
      * tout le périmètre, pour que le taux de présence ne soit pas faussé.
      *
@@ -46,6 +46,7 @@ class RapportPresence
         ?int $departementId = null,
         string $recherche = '',
         string $filtre = self::FILTRE_TOUS,
+        ?int $antenneId = null,
     ): array {
         // Le département choisi est borné au périmètre de l'utilisateur, même s'il est forcé côté client.
         if ($departementId !== null && ! $utilisateur->departementsSupervises()->whereKey($departementId)->exists()) {
@@ -56,7 +57,9 @@ class RapportPresence
 
         $employes = $utilisateur->employesSupervises()
             ->where('actif', true)
+            ->soumisAuPointage()
             ->when($departementId, fn ($q) => $q->where('departement_id', $departementId))
+            ->when($antenneId, fn ($q) => $q->where('antenne_id', $antenneId))
             ->where(function ($q) use ($mots) {
                 foreach ($mots as $mot) {
                     $motif = '%'.addcslashes($mot, '%_\\').'%';
@@ -67,7 +70,7 @@ class RapportPresence
                         ->orWhere('matricule', 'like', $motif));
                 }
             })
-            ->with('departement')
+            ->with(['departement', 'antenne'])
             ->orderBy('nom')
             ->orderBy('prenom')
             ->get();

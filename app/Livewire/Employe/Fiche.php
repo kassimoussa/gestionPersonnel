@@ -72,7 +72,7 @@ class Fiche extends Component
 
         $presence = ['present' => 0, 'retard' => 0, 'conge' => 0, 'absence' => 0, 'absence_justifiee' => 0];
 
-        if ($this->employe->actif) {
+        if ($this->employe->actif && ! $this->employe->dispense_pointage) {
             $lignes = $rapport->generer(collect([$this->employe]), $debutMois, $finMois);
             $presence = $lignes[0]['totaux'] ?? $presence;
         }
@@ -94,19 +94,19 @@ class Fiche extends Component
             'presence' => $presence,
             'libelleMois' => ucfirst($debutMois->locale('fr')->isoFormat('MMMM YYYY')),
             'statutsPresence' => StatutPresence::cases(),
-            'bulletins' => $utilisateur->peutPreparerPaie()
+            'bulletins' => $utilisateur->peutConsulterPaie()
                 ? $this->employe->fichesPaie()->orderByDesc('annee')->orderByDesc('mois')->limit(6)->get()
                 : collect(),
-            'peutVoirLaPaie' => $utilisateur->peutPreparerPaie(),
+            'peutVoirLaPaie' => $utilisateur->peutConsulterPaie(),
             'congesRecents' => $this->employe->conges()->orderByDesc('date_debut')->orderByDesc('id')->limit(5)->get(),
             'documents' => $peutVoirLesDocuments
                 ? $this->employe->documents()->with('ajoutePar')->orderByDesc('date_document')->orderByDesc('id')->get()
                 : collect(),
             'peutVoirLesDocuments' => $peutVoirLesDocuments,
             'peutAjouterUnDocument' => $utilisateur->can('ajouterPour', [DocumentEmploye::class, $this->employe]),
-            'peutModifier' => $utilisateur->can('gerer', Employe::class),
+            'peutModifier' => $utilisateur->can('modifier', Employe::class),
             'peutDelivrerAttestationTravail' => $utilisateur->can('delivrerAttestationTravail', $this->employe),
-            'attestationsTravail' => $utilisateur->can('gerer', Employe::class)
+            'attestationsTravail' => $utilisateur->peutDelivrerAttestationTravail()
                 ? $this->employe->attestationsTravail()->orderByDesc('date_attestation')->orderByDesc('id')->limit(5)->get()
                 : collect(),
             'evenements' => $peutVoirLesEvenements

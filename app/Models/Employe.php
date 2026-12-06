@@ -4,6 +4,8 @@ namespace App\Models;
 
 use App\Enums\StatutConge;
 use App\Enums\TypeConge;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -30,12 +32,13 @@ class Employe extends Model
     protected $fillable = [
         'matricule', 'nom', 'prenom', 'photo_path', 'sexe', 'date_naissance', 'lieu_naissance', 'nationalite',
         'situation_familiale', 'nombre_enfants', 'email', 'telephone', 'adresse',
-        'contact_urgence_nom', 'contact_urgence_telephone', 'matricule_pointeuse',
-        'poste', 'categorie', 'departement_id', 'date_embauche', 'actif',
+        'contact_urgence_nom', 'contact_urgence_telephone', 'matricule_pointeuse', 'dispense_pointage',
+        'poste', 'categorie', 'departement_id', 'antenne_id', 'date_embauche', 'actif',
         'numero_piece_identite', 'numero_cnss', 'banque', 'numero_compte_bancaire',
     ];
 
     protected $casts = [
+        'dispense_pointage' => 'boolean',
         'date_embauche' => 'date',
         'date_naissance' => 'date',
         'nombre_enfants' => 'integer',
@@ -59,6 +62,46 @@ class Employe extends Model
     public function departement(): BelongsTo
     {
         return $this->belongsTo(Departement::class);
+    }
+
+    /**
+     * Les employés dont la présence est suivie : tous, sauf ceux qui sont dispensés de pointage.
+     *
+     * @param  Builder<Employe>  $query
+     */
+    #[Scope]
+    protected function soumisAuPointage(Builder $query): void
+    {
+        $query->where('dispense_pointage', false);
+    }
+
+    /**
+     * Les filtres de la liste des employés (recherche, statut, antenne), partagés par l'écran et ses exports.
+     * L'antenne : vide pour toutes, « aucune » pour les employés sans antenne, ou l'identifiant d'une antenne.
+     *
+     * @param  Builder<Employe>  $query
+     */
+    #[Scope]
+    protected function filtresDeListe(Builder $query, string $recherche = '', string $statut = 'tous', string $antenne = ''): void
+    {
+        $query
+            ->when($recherche !== '', fn (Builder $q) => $q->where(fn (Builder $qq) => $qq
+                ->where('nom', 'like', "%{$recherche}%")
+                ->orWhere('prenom', 'like', "%{$recherche}%")
+                ->orWhere('poste', 'like', "%{$recherche}%")
+                ->orWhere('matricule', 'like', "%{$recherche}%")
+            ))
+            ->when($statut !== 'tous', fn (Builder $q) => $q->where('actif', $statut === 'actifs'))
+            ->when($antenne === 'aucune', fn (Builder $q) => $q->whereNull('antenne_id'))
+            ->when(ctype_digit($antenne), fn (Builder $q) => $q->where('antenne_id', (int) $antenne));
+    }
+
+    /**
+     * Le lieu de travail (siège ou antenne régionale), facultatif.
+     */
+    public function antenne(): BelongsTo
+    {
+        return $this->belongsTo(Antenne::class);
     }
 
     /**

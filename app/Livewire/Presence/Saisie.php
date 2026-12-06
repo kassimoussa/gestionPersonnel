@@ -122,7 +122,7 @@ class Saisie extends Component
      */
     protected function employesRecherchables(): Builder
     {
-        return auth()->user()->employesSupervises()->where('actif', true)->with('departement');
+        return auth()->user()->employesSupervises()->where('actif', true)->soumisAuPointage()->with('departement');
     }
 
     public function nouveau(): void

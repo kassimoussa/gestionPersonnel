@@ -49,7 +49,7 @@ class Justificatifs extends Component
 
     public function mount(): void
     {
-        abort_unless(auth()->user()->peutSaisirPresence(), 403);
+        abort_unless(auth()->user()->peutGererLesJustificatifs(), 403);
 
         // Venue du rapport de présence : le formulaire s'ouvre sur l'employé et le jour cliqués.
         if ($cible = $this->ciblePrechoisieParLeLien()) {
@@ -115,7 +115,7 @@ class Justificatifs extends Component
      */
     protected function employesRecherchables(): Builder
     {
-        return auth()->user()->employesSupervises()->where('actif', true)->with('departement');
+        return auth()->user()->employesSupervises()->where('actif', true)->soumisAuPointage()->with('departement');
     }
 
     public function nouveau(): void

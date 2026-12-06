@@ -3,6 +3,7 @@
 namespace App\Livewire\Employe;
 
 use App\Livewire\Concerns\TriDeListe;
+use App\Models\Antenne;
 use App\Models\AttestationTravail;
 use App\Models\Departement;
 use App\Models\Employe;
@@ -13,6 +14,7 @@ use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithFileUploads;
 use Livewire\WithPagination;
@@ -68,11 +70,16 @@ class Index extends Component
 
     public ?int $departement_id = null;
 
+    public ?int $antenne_id = null;
+
     public ?string $date_embauche = '';
 
     public ?string $matricule_pointeuse = '';
 
     public bool $actif = true;
+
+    /** Dispensé de pointage : sa présence n'est pas suivie. */
+    public bool $dispense_pointage = false;
 
     /** Jours de congé annuel acquis pour l'année en cours, ajustables à la main. */
     public ?string $jours_conge_acquis = '';
@@ -91,6 +98,10 @@ class Index extends Component
     /** Filtre de la liste : tous, actifs ou inactifs. */
     public string $filtreStatut = 'tous';
 
+    /** Filtre de la liste par antenne : vide pour toutes, « aucune » pour les employés sans antenne, ou l'identifiant d'une antenne. */
+    #[Url(as: 'antenne')]
+    public string $filtreAntenne = '';
+
     public ?string $information = null;
 
     public function mount(): void
@@ -100,7 +111,7 @@ class Index extends Component
         // Retour depuis la fiche d'un employé : /employes?editer=12 ouvre son formulaire.
         $editer = (int) request()->query('editer');
 
-        if ($editer > 0 && auth()->user()->can('gerer', Employe::class)) {
+        if ($editer > 0 && auth()->user()->can('modifier', Employe::class)) {
             $this->editer($editer);
         }
     }
@@ -115,26 +126,41 @@ class Index extends Component
         $this->resetPage();
     }
 
+    public function updatingFiltreAntenne(): void
+    {
+        $this->resetPage();
+    }
+
     public function render()
     {
         $utilisateur = auth()->user();
         $employeEdite = $this->editId ? Employe::find($this->editId) : null;
+        $antennes = Antenne::orderBy('nom')->get();
 
         return view('livewire.employe.index', [
             // Un manager ne voit que son équipe, en lecture seule.
-            'peutGerer' => $utilisateur->peutGererPersonnel(),
+            'peutCreer' => $utilisateur->can('creer', Employe::class),
+            'peutModifier' => $utilisateur->can('modifier', Employe::class),
+            'peutDesactiver' => $utilisateur->can('desactiver', Employe::class),
+            'peutSupprimer' => $utilisateur->can('supprimer', Employe::class),
+            'peutDelivrerAttestation' => $utilisateur->peutDelivrerAttestationTravail(),
+            'peutOuvrirLesFiches' => $utilisateur->peutVoirLesFiches(),
+            'peutVoirLesSoldes' => $utilisateur->peutConsulterConges(),
+            'peutCorrigerLeSolde' => $utilisateur->peutCorrigerLeSoldeConge(),
             'employes' => $this->appliquerTri(
-                $utilisateur->employesSupervises()->with('departement')
+                $utilisateur->employesSupervises()->with(['departement', 'antenne'])
                     ->withCount('fichesPaie')
-                    ->when($this->recherche, fn ($q) => $q->where(fn ($qq) => $qq
-                        ->where('nom', 'like', "%{$this->recherche}%")
-                        ->orWhere('prenom', 'like', "%{$this->recherche}%")
-                        ->orWhere('poste', 'like', "%{$this->recherche}%")
-                        ->orWhere('matricule', 'like', "%{$this->recherche}%")
-                    ))
-                    ->when($this->filtreStatut !== 'tous', fn ($q) => $q->where('actif', $this->filtreStatut === 'actifs'))
+                    ->filtresDeListe($this->recherche, $this->filtreStatut, $this->filtreAntenne)
             )->paginate(15),
             'departements' => Departement::orderBy('nom')->get(),
+            'antennes' => $antennes,
+            'urlSoldesConges' => route('employes.soldes-conges.xlsx', array_filter([
+                'q' => $this->recherche,
+                'statut' => $this->filtreStatut === 'tous' ? null : $this->filtreStatut,
+                'antenne' => $this->filtreAntenne,
+            ], fn ($valeur) => $valeur !== null && $valeur !== '')),
+            // Une antenne désactivée n'est plus proposée, sauf à l'employé qui y est déjà rattaché.
+            'antennesProposees' => $antennes->filter(fn (Antenne $antenne) => $antenne->actif || $antenne->id === $this->antenne_id)->values(),
             'voitDonneesSensibles' => $utilisateur->peutVoirDonneesSensibles(),
             'joursCongeParMois' => (float) ParametresApplication::courants()->joursCongeParMois(),
             'joursCongePris' => $employeEdite
@@ -148,7 +174,7 @@ class Index extends Component
 
     public function nouveau(): void
     {
-        $this->authorize('gerer', Employe::class);
+        $this->authorize('creer', Employe::class);
         $this->reinitialiserMessages();
         $this->resetForm();
         $this->formulaireOuvert = true;
@@ -156,7 +182,7 @@ class Index extends Component
 
     public function editer(int $id): void
     {
-        $this->authorize('gerer', Employe::class);
+        $this->authorize('modifier', Employe::class);
         $this->reinitialiserMessages();
         $this->resetForm();
 
@@ -175,8 +201,12 @@ class Index extends Component
         $this->date_embauche = $employe->date_embauche?->format('Y-m-d') ?? '';
         $this->nombre_enfants = $employe->nombre_enfants === null ? '' : (string) $employe->nombre_enfants;
         $this->departement_id = $employe->departement_id;
+        $this->antenne_id = $employe->antenne_id;
         $this->actif = $employe->actif;
-        $this->jours_conge_acquis = $this->formaterJours($employe->joursCongeAcquis(now()->year));
+        $this->dispense_pointage = $employe->dispense_pointage;
+        if (auth()->user()->peutCorrigerLeSoldeConge()) {
+            $this->jours_conge_acquis = $this->formaterJours($employe->joursCongeAcquis(now()->year));
+        }
 
         if (auth()->user()->peutVoirDonneesSensibles()) {
             foreach (Employe::CHAMPS_SENSIBLES as $champ) {
@@ -189,17 +219,23 @@ class Index extends Component
 
     public function enregistrer(): void
     {
-        $this->authorize('gerer', Employe::class);
+        $this->authorize($this->editId ? 'modifier' : 'creer', Employe::class);
 
         foreach ([...$this->champsTexte(), ...Employe::CHAMPS_SENSIBLES, 'date_naissance', 'nombre_enfants', 'email', 'poste', 'date_embauche'] as $champ) {
             $this->{$champ} = trim((string) $this->{$champ}) ?: null;
         }
         $this->departement_id = $this->departement_id ?: null;
+        $this->antenne_id = $this->antenne_id ?: null;
         // Matricule et identifiant de la pointeuse sont le même numéro : l'un remplit l'autre.
         $this->matricule = $this->matricule ?: $this->matricule_pointeuse;
         $this->matricule_pointeuse = $this->matricule_pointeuse ?: $this->matricule;
         // Le solde peut être saisi avec une virgule : « 22,5 » vaut 22.5.
         $this->jours_conge_acquis = str_replace(',', '.', trim((string) $this->jours_conge_acquis)) ?: null;
+
+        // Corriger le solde de congé demande son propre droit : sans lui, la valeur envoyée est ignorée.
+        if (! auth()->user()->peutCorrigerLeSoldeConge()) {
+            $this->jours_conge_acquis = null;
+        }
 
         $donnees = $this->validate([
             'matricule' => ['nullable', 'string', 'max:50', Rule::unique('employes', 'matricule')->ignore($this->editId)],
@@ -220,9 +256,11 @@ class Index extends Component
             'poste' => ['nullable', 'string', 'max:255'],
             'categorie' => ['nullable', 'string', 'max:100'],
             'departement_id' => ['nullable', 'exists:departements,id'],
+            'antenne_id' => ['nullable', 'exists:antennes,id'],
             'date_embauche' => ['nullable', 'date'],
             'matricule_pointeuse' => ['nullable', 'string', 'max:50', Rule::unique('employes', 'matricule_pointeuse')->ignore($this->editId)],
             'actif' => ['boolean'],
+            'dispense_pointage' => ['boolean'],
             'numero_piece_identite' => ['nullable', 'string', 'max:100'],
             'numero_cnss' => ['nullable', 'string', 'max:50'],
             'banque' => ['nullable', 'string', 'max:150'],
@@ -240,6 +278,11 @@ class Index extends Component
         }
 
         $employe = $this->editId ? Employe::findOrFail($this->editId) : new Employe;
+
+        // Désactiver ou réactiver demande son propre droit : sans lui, l'interrupteur du formulaire ne change rien.
+        if (! auth()->user()->can('desactiver', Employe::class)) {
+            $donnees['actif'] = $employe->exists ? $employe->actif : true;
+        }
 
         if ($this->photo !== null || $this->retirerPhoto) {
             if ($employe->photo_path !== null) {
@@ -280,7 +323,7 @@ class Index extends Component
      */
     public function basculerActivite(int $id): void
     {
-        $this->authorize('gerer', Employe::class);
+        $this->authorize('desactiver', Employe::class);
         $this->reinitialiserMessages();
 
         $employe = Employe::findOrFail($id);
@@ -300,7 +343,7 @@ class Index extends Component
      */
     public function supprimer(int $id): void
     {
-        $this->authorize('gerer', Employe::class);
+        $this->authorize('supprimer', Employe::class);
         $this->reinitialiserMessages();
 
         $employe = Employe::withCount('fichesPaie')->findOrFail($id);
@@ -338,6 +381,7 @@ class Index extends Component
             'matricule' => 'matricule',
             'poste' => 'poste',
             'departement' => Departement::select('nom')->whereColumn('departements.id', 'employes.departement_id'),
+            'antenne' => Antenne::select('nom')->whereColumn('antennes.id', 'employes.antenne_id'),
             'date_embauche' => 'date_embauche',
             'actif' => 'actif',
         ];
@@ -418,8 +462,8 @@ class Index extends Component
         $this->reset([
             'formulaireOuvert', 'editId', 'matricule', 'prenom', 'nom', 'sexe', 'date_naissance', 'lieu_naissance',
             'nationalite', 'photo', 'retirerPhoto', 'situation_familiale', 'nombre_enfants', 'email', 'telephone',
-            'adresse', 'contact_urgence_nom', 'contact_urgence_telephone', 'poste', 'categorie', 'departement_id',
-            'date_embauche', 'matricule_pointeuse', 'actif', 'numero_piece_identite', 'numero_cnss', 'banque',
+            'adresse', 'contact_urgence_nom', 'contact_urgence_telephone', 'poste', 'categorie', 'departement_id', 'antenne_id',
+            'date_embauche', 'matricule_pointeuse', 'dispense_pointage', 'actif', 'numero_piece_identite', 'numero_cnss', 'banque',
             'numero_compte_bancaire', 'jours_conge_acquis',
         ]);
         $this->resetValidation();
