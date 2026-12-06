@@ -17,7 +17,9 @@
                 @endforeach
             </select>
         </div>
-        <button wire:click="nouveau" class="bouton-principal w-full sm:w-auto"><x-icone nom="plus" class="h-4 w-4" />Saisir une demande</button>
+        @if($peutSaisir)
+            <button wire:click="nouveau" class="bouton-principal w-full sm:w-auto"><x-icone nom="plus" class="h-4 w-4" />Saisir une demande</button>
+        @endif
     </x-slot>
 
     @if($information)
@@ -246,29 +248,31 @@
                         </td>
                         <td>
                             <div class="actions-icones justify-start">
-                                @if($conge->formulaireSigneRecu())
-                                    <x-bouton-icone icone="check-badge" libelle="Lettre de demande visée par le chef" variante="succes" :href="route('conges.piece', [$conge, 'formulaire'])" />
+                                @if($peutConduire && $conge->formulaireSigneRecu())
+                                    <x-visionneuse-piece icone="check-badge" libelle="Lettre de demande visée par le chef" variante="succes" :url="route('conges.piece', [$conge, 'formulaire'])" :chemin="$conge->formulaire_signe_path" :nom="$conge->formulaire_signe_nom ?? 'Lettre de demande'" />
                                 @endif
-                                @if($conge->attestationEtablie())
+                                @if($peutConduire && $conge->attestationEtablie())
                                     <x-bouton-icone icone="document-duplicate" libelle="Attestation de congé" variante="accent" :href="route('conges.attestation', $conge)" />
                                     <x-bouton-icone icone="chart-bar" libelle="Récapitulatif des congés" :href="route('conges.recapitulatif', $conge)" />
                                 @endif
-                                @if($conge->attestationSigneeRecue())
-                                    <x-bouton-icone icone="finger-print" libelle="Attestation signée par le DG" variante="succes" :href="route('conges.piece', [$conge, 'attestation'])" />
+                                @if($peutConduire && $conge->attestationSigneeRecue())
+                                    <x-visionneuse-piece icone="finger-print" libelle="Attestation signée par le DG" variante="succes" :url="route('conges.piece', [$conge, 'attestation'])" :chemin="$conge->attestation_signee_path" :nom="$conge->attestation_signee_nom ?? 'Attestation signée'" />
                                 @endif
                             </div>
                         </td>
                         <td class="actions">
                             <div class="actions-icones gap-2">
-                                @if($conge->statut === StatutConge::AttestationASigner)
+                                @if($peutConduire && $conge->statut === StatutConge::AttestationASigner)
                                     @if($conge->attestationEtablie())
                                         <button wire:click="ouvrirSignature({{ $conge->id }})" class="bouton-lien-principal">Signature reçue</button>
                                     @else
                                         <button wire:click="etablirAttestation({{ $conge->id }})" class="bouton-lien-principal">Établir l'attestation</button>
                                     @endif
                                 @endif
-                                @if($conge->estEnCours())
+                                @if($peutConduire && $conge->estEnCours())
                                     <x-bouton-icone icone="x-mark" libelle="Refuser la demande" variante="danger" wire:click="refuser({{ $conge->id }})" />
+                                @endif
+                                @if($peutSaisir && $conge->estEnCours())
                                     <x-bouton-icone icone="trash" libelle="Retirer la demande" variante="danger" wire:click="supprimer({{ $conge->id }})" wire:confirm="Retirer cette demande ? Les pièces déposées seront supprimées." />
                                 @endif
                             </div>

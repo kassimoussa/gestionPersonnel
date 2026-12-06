@@ -140,7 +140,7 @@
                         </td>
                         <td class="text-xs">
                             @if($justificatif->aUnePiece())
-                                <x-bouton-icone icone="document-text" libelle="Ouvrir la pièce" :href="route('presence.justificatif.piece', $justificatif)" />
+                                <x-visionneuse-piece icone="document-text" libelle="Ouvrir la pièce" :url="route('presence.justificatif.piece', $justificatif)" :chemin="$justificatif->fichier_path" :nom="$justificatif->nomDeLaPiece()" />
                             @else
                                 <span class="text-tertiaire">Aucune</span>
                             @endif

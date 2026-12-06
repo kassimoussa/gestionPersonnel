@@ -182,7 +182,7 @@ class EvenementsEmployeTest extends TestCase
 
         $this->actingAs($this->creerCompteRh())->get(route('employes.evenement.piece', $evenement))
             ->assertOk()
-            ->assertDownload('decision.pdf');
+            ->assertHeader('Content-Disposition', 'inline; filename=decision.pdf');
 
         $intrus = User::factory()->create(['employe_id' => Employe::factory()->create()->id]);
         $this->actingAs($intrus)->get(route('employes.evenement.piece', $evenement))->assertForbidden();

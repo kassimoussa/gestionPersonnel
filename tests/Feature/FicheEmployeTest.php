@@ -156,7 +156,7 @@ class FicheEmployeTest extends TestCase
 
         $this->actingAs($this->creerCompteRh())->get(route('employes.document', $document))
             ->assertOk()
-            ->assertDownload('contrat.pdf');
+            ->assertHeader('Content-Disposition', 'inline; filename=contrat.pdf');
 
         // L'agent n'accède pas aux pièces de son dossier : elles lui sont remises.
         $sien = User::factory()->create(['employe_id' => $this->employe->id]);

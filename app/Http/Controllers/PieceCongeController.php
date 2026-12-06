@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\Conge;
+use App\Services\Documents\ReponseDePiece;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -18,7 +20,7 @@ class PieceCongeController extends Controller
         'attestation' => ['attestation_signee_path', 'attestation_signee_nom', 'attestation-signee.pdf'],
     ];
 
-    public function __invoke(Conge $conge, string $piece): StreamedResponse
+    public function __invoke(Conge $conge, string $piece, Request $requete, ReponseDePiece $reponse): StreamedResponse
     {
         Gate::authorize('telechargerLesDocuments', $conge);
 
@@ -33,6 +35,6 @@ class PieceCongeController extends Controller
             'Cette pièce n\'a pas encore été déposée.',
         );
 
-        return Storage::disk(Conge::DISQUE)->download($chemin, $conge->{$colonneNom} ?? $nomParDefaut);
+        return $reponse->servir(Conge::DISQUE, $chemin, $conge->{$colonneNom} ?? $nomParDefaut, $requete);
     }
 }

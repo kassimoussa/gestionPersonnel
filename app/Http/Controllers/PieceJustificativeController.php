@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\JustificatifAbsence;
+use App\Services\Documents\ReponseDePiece;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -13,7 +15,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 class PieceJustificativeController extends Controller
 {
-    public function __invoke(JustificatifAbsence $justificatif): StreamedResponse
+    public function __invoke(JustificatifAbsence $justificatif, Request $requete, ReponseDePiece $reponse): StreamedResponse
     {
         Gate::authorize('voirLaPiece', $justificatif);
 
@@ -24,9 +26,11 @@ class PieceJustificativeController extends Controller
             'Aucune pièce jointe à cette justification.',
         );
 
-        return Storage::disk(JustificatifAbsence::DISQUE)->download(
+        return $reponse->servir(
+            JustificatifAbsence::DISQUE,
             $justificatif->fichier_path,
             $justificatif->nomDeLaPiece(),
+            $requete,
         );
     }
 }

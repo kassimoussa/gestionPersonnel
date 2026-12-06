@@ -180,7 +180,7 @@ class JustificatifsAbsenceTest extends TestCase
 
         $this->actingAs($this->compteManager)->get(route('presence.justificatif.piece', $justificatif))
             ->assertOk()
-            ->assertDownload('certificat.pdf');
+            ->assertHeader('Content-Disposition', 'inline; filename=certificat.pdf');
 
         // L'agent concerné n'y accède plus : sa pièce est remise au service.
         $this->actingAs($this->compteEmploye)->get(route('presence.justificatif.piece', $justificatif))->assertForbidden();

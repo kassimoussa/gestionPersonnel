@@ -80,7 +80,7 @@ class Personnel extends Component
 
     public function mount(): void
     {
-        abort_unless(auth()->user()->peutSaisirCongePourAutrui(), 403);
+        abort_unless(auth()->user()->peutConsulterConges(), 403);
     }
 
     public function updatingFiltreEmployeId(): void
@@ -124,6 +124,8 @@ class Personnel extends Component
             'types' => TypeConge::cases(),
             'soldeDisponible' => $this->soldeDisponibleEmployeChoisi(),
             'peutEnregistrerAccorde' => $utilisateur->can('enregistrerCommeAccorde', Conge::class),
+            'peutSaisir' => $utilisateur->peutSaisirCongePourAutrui(),
+            'peutConduire' => $utilisateur->peutEtablirAttestationConge(),
             'etape' => $this->etapeId ? Conge::with('employe.departement.responsable')->find($this->etapeId) : null,
             'congeRefuse' => $this->refusId ? Conge::with('employe')->find($this->refusId) : null,
         ]);
