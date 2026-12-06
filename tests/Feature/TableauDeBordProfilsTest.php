@@ -6,6 +6,7 @@ use App\Enums\Droit;
 use App\Enums\ProfilDroits;
 use App\Enums\TypeConge;
 use App\Livewire\TableauDeBord\Index;
+use App\Models\Antenne;
 use App\Models\Conge;
 use App\Models\Contrat;
 use App\Models\Departement;
@@ -97,7 +98,7 @@ class TableauDeBordProfilsTest extends TestCase
     public function test_les_fiches_incompletes_et_les_employes_sans_contrat_sont_comptes_parmi_les_actifs(): void
     {
         $direction = Departement::factory()->create();
-        $complet = ['matricule_pointeuse' => '1001', 'date_embauche' => '2026-01-05', 'departement_id' => $direction->id];
+        $complet = ['matricule_pointeuse' => '1001', 'date_embauche' => '2026-01-05', 'departement_id' => $direction->id, 'antenne_id' => Antenne::factory()->create()->id];
 
         Contrat::factory()->for(Employe::factory()->create($complet))->create();
         Contrat::factory()->for(Employe::factory()->create([...$complet, 'matricule_pointeuse' => null]))->create();
@@ -112,6 +113,26 @@ class TableauDeBordProfilsTest extends TestCase
         $this->assertStringContainsString('1 sans matricule pointeuse', $file['fiches_incompletes']['detail']);
         $this->assertStringContainsString("1 sans date d'embauche", $file['fiches_incompletes']['detail']);
         $this->assertSame(1, $file['sans_contrat']['nombre']);
+    }
+
+    public function test_un_employe_sans_antenne_est_signale_parmi_les_fiches_a_completer(): void
+    {
+        $direction = Departement::factory()->create();
+        $antenne = Antenne::factory()->create();
+        $complet = ['matricule_pointeuse' => '1001', 'date_embauche' => '2026-01-05', 'departement_id' => $direction->id, 'antenne_id' => $antenne->id];
+
+        Employe::factory()->create($complet);
+        $this->assertArrayNotHasKey('fiches_incompletes', $this->file($this->creerCompteRh()));
+
+        Employe::factory()->create([...$complet, 'matricule_pointeuse' => '1002', 'antenne_id' => null]);
+        Employe::factory()->create([...$complet, 'matricule_pointeuse' => '1003', 'antenne_id' => null]);
+        // Un employé sorti n'est jamais signalé.
+        Employe::factory()->inactif()->create([...$complet, 'matricule_pointeuse' => '1004', 'antenne_id' => null]);
+
+        $file = $this->file($this->creerCompteRh());
+
+        $this->assertSame(2, $file['fiches_incompletes']['nombre']);
+        $this->assertSame('2 sans antenne', $file['fiches_incompletes']['detail']);
     }
 
     public function test_un_contrat_termine_ne_compte_pas_comme_contrat_actif(): void

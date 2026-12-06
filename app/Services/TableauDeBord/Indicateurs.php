@@ -6,6 +6,7 @@ use App\Enums\StatutConge;
 use App\Enums\StatutFichePaie;
 use App\Enums\StatutJustificatif;
 use App\Enums\TypeConge;
+use App\Models\Antenne;
 use App\Models\Conge;
 use App\Models\Contrat;
 use App\Models\Departement;
@@ -41,8 +42,8 @@ class Indicateurs
 
     public const SEUIL_PRESENCE_ALERTE = 90.0;
 
-    /** Lignes du graphique d'effectif : au-delà, les plus petites unités sont regroupées. */
-    public const UNITES_AFFICHEES = 8;
+    /** Lignes du graphique d'effectif : au-delà, les plus petits groupes sont réunis. */
+    public const UNITES_AFFICHEES = 10;
 
     /** Mois de l'historique de masse salariale, le mois en cours compris. */
     public const MOIS_DE_MASSE_SALARIALE = 6;
@@ -75,7 +76,7 @@ class Indicateurs
             $ajouter('attestations_a_etablir', "Demandes de congé dont l'attestation reste à établir", (clone $enCours)->whereNull('numero_attestation')->count(), 'conges.personnel');
         }
 
-        if ($utilisateur->peutSaisirPresence()) {
+        if ($utilisateur->peutGererLesJustificatifs()) {
             $ajouter(
                 'justificatifs',
                 "Justificatifs d'absence à décider",
@@ -91,7 +92,7 @@ class Indicateurs
             $ajouter('fiches_a_valider', 'Fiches de paie à valider', FichePaie::query()->where('statut', StatutFichePaie::Brouillon)->count(), 'paie.generation');
         }
 
-        if ($utilisateur->peutGererContrats()) {
+        if ($utilisateur->peutConsulterContrats()) {
             $contrats = $this->contratsQuiSeTerminent($utilisateur);
 
             $ajouter(
@@ -103,7 +104,7 @@ class Indicateurs
             );
         }
 
-        if ($utilisateur->peutPreparerPaie() || $utilisateur->peutGererContrats()) {
+        if ($utilisateur->peutConsulterPaie() || $utilisateur->peutConsulterContrats()) {
             $sansContrat = $this->employesActifs($utilisateur)->whereDoesntHave('contrats', fn (Builder $q) => $this->contratEnVigueur($q))->get();
 
             $ajouter(
@@ -115,18 +116,22 @@ class Indicateurs
             );
         }
 
-        if ($utilisateur->peutGererPersonnel()) {
+        if ($utilisateur->peutModifierEmploye()) {
             $incompletes = $this->employesActifs($utilisateur)
                 ->where(fn (Builder $q) => $q
-                    ->whereNull('matricule_pointeuse')->orWhere('matricule_pointeuse', '')
+                    ->where(fn (Builder $sansMatricule) => $sansMatricule
+                        ->where('dispense_pointage', false)
+                        ->where(fn (Builder $vide) => $vide->whereNull('matricule_pointeuse')->orWhere('matricule_pointeuse', '')))
                     ->orWhereNull('date_embauche')
-                    ->orWhereNull('departement_id'))
+                    ->orWhereNull('departement_id')
+                    ->orWhereNull('antenne_id'))
                 ->get();
 
             $manques = array_filter([
-                'sans matricule pointeuse' => $incompletes->filter(fn (Employe $e) => blank($e->matricule_pointeuse))->count(),
+                'sans matricule pointeuse' => $incompletes->filter(fn (Employe $e) => ! $e->dispense_pointage && blank($e->matricule_pointeuse))->count(),
                 "sans date d'embauche" => $incompletes->filter(fn (Employe $e) => $e->date_embauche === null)->count(),
                 'sans unité' => $incompletes->filter(fn (Employe $e) => $e->departement_id === null)->count(),
+                'sans antenne' => $incompletes->filter(fn (Employe $e) => $e->antenne_id === null)->count(),
             ]);
 
             $ajouter(
@@ -228,8 +233,10 @@ class Indicateurs
     }
 
     /**
-     * Les employés actifs du périmètre par unité, de la plus grande à la plus petite. Au-delà de
-     * UNITES_AFFICHEES lignes, les plus petites sont regroupées sous « Autres unités ».
+     * Les employés actifs du périmètre par unité, de la plus grande à la plus petite. Un service compte dans
+     * la direction placée sous la Direction générale (l'unité du premier niveau) : des dizaines de petits
+     * services ne feraient pas un graphique lisible. Au-delà de UNITES_AFFICHEES lignes, les plus petits
+     * groupes sont réunis sous « Autres unités ».
      *
      * @return list<array{id: ?int, nom: string, effectif: int}>
      */
@@ -239,20 +246,24 @@ class Indicateurs
             return [];
         }
 
-        $effectifs = $utilisateur->employesSupervises()
+        $parents = Departement::query()->pluck('parent_departement_id', 'id');
+        $noms = Departement::query()->pluck('nom', 'id');
+
+        $groupes = [];
+
+        $utilisateur->employesSupervises()
             ->where('actif', true)
             ->selectRaw('departement_id, count(*) as effectif')
             ->groupBy('departement_id')
-            ->pluck('effectif', 'departement_id');
+            ->pluck('effectif', 'departement_id')
+            ->each(function ($effectif, $departementId) use ($parents, $noms, &$groupes): void {
+                $direction = $departementId === '' ? null : $this->directionDeRattachement((int) $departementId, $parents);
 
-        $noms = Departement::query()->whereIn('id', $effectifs->keys()->filter())->pluck('nom', 'id');
+                $groupes[$direction ?? 0] ??= ['id' => $direction, 'nom' => $direction === null ? 'Sans unité' : $noms->get($direction, 'Sans unité'), 'effectif' => 0];
+                $groupes[$direction ?? 0]['effectif'] += (int) $effectif;
+            });
 
-        $unites = $effectifs
-            ->map(fn ($effectif, $departementId) => [
-                'id' => $departementId === '' ? null : (int) $departementId,
-                'nom' => $noms->get($departementId) ?? 'Sans unité',
-                'effectif' => (int) $effectif,
-            ])
+        $unites = collect($groupes)
             ->sort(fn (array $a, array $b) => [$b['effectif'], $a['nom']] <=> [$a['effectif'], $b['nom']])
             ->values();
 
@@ -260,13 +271,62 @@ class Indicateurs
             return $unites->all();
         }
 
-        $gardees = $unites->take(self::UNITES_AFFICHEES - 1);
-
-        return $gardees->push([
+        return $unites->take(self::UNITES_AFFICHEES - 1)->push([
             'id' => null,
             'nom' => 'Autres unités',
             'effectif' => (int) $unites->skip(self::UNITES_AFFICHEES - 1)->sum('effectif'),
         ])->all();
+    }
+
+    /**
+     * Les employés actifs du périmètre par antenne, de la plus grande à la plus petite, avec ceux qui n'en
+     * ont pas encore sous « Sans antenne ». Une antenne sans employé actif n'a pas de ligne.
+     *
+     * @return list<array{id: ?int, nom: string, effectif: int}>
+     */
+    public function effectifParAntenne(User $utilisateur): array
+    {
+        if (! $utilisateur->peutConsulterPersonnel()) {
+            return [];
+        }
+
+        $noms = Antenne::query()->pluck('nom', 'id');
+
+        return $utilisateur->employesSupervises()
+            ->where('actif', true)
+            ->selectRaw('antenne_id, count(*) as effectif')
+            ->groupBy('antenne_id')
+            ->pluck('effectif', 'antenne_id')
+            ->map(fn ($effectif, $antenneId) => [
+                'id' => $antenneId === '' ? null : (int) $antenneId,
+                'nom' => $noms->get($antenneId) ?? 'Sans antenne',
+                'effectif' => (int) $effectif,
+            ])
+            ->sort(fn (array $a, array $b) => [$b['effectif'], $a['nom']] <=> [$a['effectif'], $b['nom']])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * L'unité du premier niveau sous la racine (la Direction générale) à laquelle se rattache cette unité ;
+     * la racine elle-même pour ses propres employés.
+     *
+     * @param  Collection<int, ?int>  $parents  identifiant d'unité => identifiant de l'unité parente
+     */
+    private function directionDeRattachement(int $departementId, Collection $parents): int
+    {
+        // Le plafond de remontées protège d'un organigramme circulaire mal saisi.
+        for ($remontees = 0; $remontees < 10; $remontees++) {
+            $parent = $parents->get($departementId);
+
+            if ($parent === null || $parents->get($parent) === null) {
+                break;
+            }
+
+            $departementId = $parent;
+        }
+
+        return $departementId;
     }
 
     /**
@@ -278,7 +338,7 @@ class Indicateurs
      */
     public function masseSalariale(User $utilisateur): array
     {
-        if (! $utilisateur->peutPreparerPaie()) {
+        if (! $utilisateur->peutConsulterPaie()) {
             return [];
         }
 
@@ -318,7 +378,7 @@ class Indicateurs
      */
     public function enCongeAujourdhui(User $utilisateur): Collection
     {
-        if (! $utilisateur->peutConsulterPersonnel()) {
+        if (! $utilisateur->peutConsulterConges()) {
             return collect();
         }
 

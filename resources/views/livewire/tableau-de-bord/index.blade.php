@@ -4,6 +4,21 @@
     $prenom = $employe?->prenom ?? $utilisateur->name;
 @endphp
 <x-page :titre="'Bonjour, '.$prenom" :sous-titre="ucfirst(now()->locale('fr')->isoFormat('dddd D MMMM YYYY')).'. Voici l\'essentiel du jour.'">
+    @if($alerteSynchronisation)
+        <div class="message-attention flex flex-wrap items-center justify-between gap-3">
+            <p>
+                La synchronisation avec la pointeuse est interrompue
+                @if($alerteSynchronisation['depuis'])
+                    depuis {{ $alerteSynchronisation['depuis']->format('d/m/Y à H:i') }}.
+                @else
+                    : elle n'a pas encore réussi.
+                @endif
+                Les pointages ne sont plus à jour.@if($alerteSynchronisation['message']) {{ $alerteSynchronisation['message'] }}@endif
+            </p>
+            <a href="{{ route('presence.import') }}" wire:navigate class="bouton-lien-principal">Voir l'état</a>
+        </div>
+    @endif
+
     @if($rappelImport)
         <div class="message-attention flex flex-wrap items-center justify-between gap-3">
             <p>
@@ -41,7 +56,7 @@
         @endif
 
         @if($enConge !== null)
-            <x-carte-indicateur libelle="En congé aujourd'hui" icone="calendar-days" ton="info" :href="$utilisateur->peutSaisirCongePourAutrui() ? route('conges.personnel') : null">
+            <x-carte-indicateur libelle="En congé aujourd'hui" icone="calendar-days" ton="info" :href="$utilisateur->peutConsulterConges() ? route('conges.personnel') : null">
                 <p class="indicateur-valeur">{{ $enConge->count() }}</p>
                 <p class="mt-1 truncate text-sm text-tertiaire">
                     {{ $enConge->isEmpty() ? 'personne aujourd\'hui' : $enConge->take(2)->map(fn ($conge) => $conge->employe?->nomComplet())->filter()->join(', ').($enConge->count() > 2 ? '…' : '') }}
@@ -57,7 +72,7 @@
         @endif
     </div>
 
-    @if($pointsDePresence !== [] || count($lignesDEffectif) >= 2 || $pointsDeMasseSalariale !== [])
+    @if($pointsDePresence !== [] || count($lignesDEffectif) >= 2 || count($lignesDEffectifParAntenne) >= 2 || $pointsDeMasseSalariale !== [])
         <div class="grid gap-6 grid-cols-[repeat(auto-fit,minmax(min(100%,20rem),1fr))]">
             @if($pointsDePresence !== [])
                 <section class="panneau">
@@ -75,9 +90,19 @@
             @if(count($lignesDEffectif) >= 2)
                 <section class="panneau">
                     <h2 class="panneau-titre">Effectif par unité</h2>
-                    <p class="panneau-sous-titre">Employés actifs : {{ $effectifActif }} au total.</p>
+                    <p class="panneau-sous-titre">Employés actifs : {{ $effectifActif }} au total, chaque service compté dans sa direction.</p>
                     <div class="mt-5">
                         <x-graphique-barres :lignes="$lignesDEffectif" titre="Effectif par unité" />
+                    </div>
+                </section>
+            @endif
+
+            @if(count($lignesDEffectifParAntenne) >= 2)
+                <section class="panneau">
+                    <h2 class="panneau-titre">Effectif par antenne</h2>
+                    <p class="panneau-sous-titre">Employés actifs : {{ $effectifActif }} au total, selon l'antenne où ils travaillent.</p>
+                    <div class="mt-5">
+                        <x-graphique-barres :lignes="$lignesDEffectifParAntenne" titre="Effectif par antenne" />
                     </div>
                 </section>
             @endif
@@ -226,11 +251,11 @@
         <div class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             @php($raccourcis = array_values(array_filter([
                 ['route' => 'organigramme.index', 'icone' => 'share', 'titre' => 'Organigramme', 'texte' => 'Directions et services'],
-                $utilisateur->peutSaisirCongePourAutrui() ? ['route' => 'conges.personnel', 'icone' => 'calendar-days', 'titre' => 'Congés du personnel', 'texte' => 'Circuit des demandes'] : null,
-                $utilisateur->peutSaisirPresence() ? ['route' => 'presence.justificatifs', 'icone' => 'document-text', 'titre' => 'Justificatifs', 'texte' => 'Absences à justifier'] : null,
-                $utilisateur->peutConsulterPersonnel() ? ['route' => 'employes.index', 'icone' => 'users', 'titre' => 'Employés', 'texte' => 'Fiches du personnel'] : null,
+                $utilisateur->peutConsulterConges() ? ['route' => 'conges.personnel', 'icone' => 'calendar-days', 'titre' => 'Congés du personnel', 'texte' => 'Circuit des demandes'] : null,
+                $utilisateur->peutGererLesJustificatifs() ? ['route' => 'presence.justificatifs', 'icone' => 'document-text', 'titre' => 'Justificatifs', 'texte' => 'Absences à justifier'] : null,
+                $utilisateur->peutConsulterPersonnel() ? ['route' => 'employes.index', 'icone' => 'users', 'titre' => 'Employés', 'texte' => 'Liste du personnel'] : null,
                 $presence ? ['route' => 'presence.rapport', 'icone' => 'chart-bar', 'titre' => 'Rapport de présence', 'texte' => 'Retards et absences'] : null,
-                $utilisateur->peutPreparerPaie() ? ['route' => 'paie.historique', 'icone' => 'document-duplicate', 'titre' => 'Historique de la paie', 'texte' => 'Masse salariale'] : null,
+                $utilisateur->peutConsulterPaie() ? ['route' => 'paie.historique', 'icone' => 'document-duplicate', 'titre' => 'Historique de la paie', 'texte' => 'Masse salariale'] : null,
             ])))
             @foreach($raccourcis as $raccourci)
                 <a href="{{ route($raccourci['route']) }}" wire:navigate class="group flex items-center gap-3 rounded-xl border border-bordure bg-white p-4 shadow-xs transition hover:border-bordure-forte hover:shadow-sm">

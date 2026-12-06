@@ -6,9 +6,9 @@
 <ul class="barres-liste" aria-label="{{ $titre }}">
     @foreach($lignes as $ligne)
         <li class="barre-ligne" @if($ligne['ton'] ?? null) data-ton="{{ $ligne['ton'] }}" @endif>
-            <span class="truncate text-secondaire" title="{{ $ligne['libelle'] }}">{{ $ligne['libelle'] }}</span>
+            <span class="barre-libelle" title="{{ $ligne['libelle'] }}">{{ $ligne['libelle'] }}</span>
+            <span class="barre-valeur">{{ $ligne['texte'] }}</span>
             <span class="barre-piste"><span class="barre-remplissage" style="width: {{ round($ligne['valeur'] / $maximum * 100, 1) }}%"></span></span>
-            <span class="font-semibold tabular-nums text-ink">{{ $ligne['texte'] }}</span>
         </li>
     @endforeach
 </ul>

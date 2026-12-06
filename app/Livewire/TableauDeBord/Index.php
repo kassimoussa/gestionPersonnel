@@ -6,6 +6,7 @@ use App\Enums\StatutConge;
 use App\Enums\StatutFichePaie;
 use App\Models\Conge;
 use App\Models\FichePaie;
+use App\Models\SynchronisationPointeuse;
 use App\Models\User;
 use App\Services\Pointages\CouvertureImports;
 use App\Services\TableauDeBord\Indicateurs;
@@ -64,11 +65,11 @@ class Index extends Component
     private function peutVoirLaFile(User $user): bool
     {
         return $user->peutEtablirAttestationConge()
-            || $user->peutSaisirPresence()
+            || $user->peutGererLesJustificatifs()
             || $user->peutValiderPaie()
-            || $user->peutGererContrats()
-            || $user->peutGererPersonnel()
-            || $user->peutPreparerPaie();
+            || $user->peutConsulterContrats()
+            || $user->peutModifierEmploye()
+            || $user->peutConsulterPaie();
     }
 
     /**
@@ -154,7 +155,7 @@ class Index extends Component
         $paie = null;
 
         // La paie du mois : ceux qui préparent la paie, dont le DG et le service du personnel, en voient le total.
-        if ($user->peutPreparerPaie()) {
+        if ($user->peutConsulterPaie()) {
             $fichesDuMois = FichePaie::query()->where('annee', now()->year)->where('mois', now()->month);
 
             $paie = [
@@ -168,12 +169,20 @@ class Index extends Component
         $presence = $user->peutConsulterPresence() ? $indicateurs->presenceDeLaSemaine($user) : null;
 
         // Rappel de l'import hebdomadaire de la pointeuse, pour ceux qui peuvent le faire.
-        $rappelImport = $user->peutImporterPointages() && $couvertureImports->estEnRetard()
+        // Avec la synchronisation automatique, il n'y a plus d'import hebdomadaire à rappeler : on alerte seulement
+        // quand la synchronisation est interrompue.
+        $synchronisationActive = SynchronisationPointeuse::estActive();
+        $rappelImport = ! $synchronisationActive && $user->peutImporterPointages() && $couvertureImports->estEnRetard()
             ? ['jours' => $couvertureImports->joursDepuisLeDernierImport(), 'dernierJour' => $couvertureImports->dernierJourImporte()]
+            : null;
+        $synchronisation = $synchronisationActive && $user->peutImporterPointages() ? SynchronisationPointeuse::courante() : null;
+        $alerteSynchronisation = $synchronisation?->estEnPanne()
+            ? ['depuis' => $synchronisation->derniere_reussite_at, 'message' => $synchronisation->dernier_message]
             : null;
 
         return view('livewire.tableau-de-bord.index', [
             'rappelImport' => $rappelImport,
+            'alerteSynchronisation' => $alerteSynchronisation,
             'utilisateur' => $user,
             'employe' => $employe,
             'effectifActif' => $user->employesSupervises()->where('actif', true)->count(),
@@ -190,11 +199,12 @@ class Index extends Component
             'niveauPresence' => $presence ? $indicateurs->niveauDePresence($presence['taux']) : null,
             'pointsDePresence' => $this->pointsDePresence($user->peutConsulterPresence() ? $indicateurs->tendanceDePresence($user) : [], $indicateurs),
             'lignesDEffectif' => $this->lignesDEffectif($indicateurs->effectifParUnite($user)),
+            'lignesDEffectifParAntenne' => $this->lignesDEffectif($indicateurs->effectifParAntenne($user)),
             'pointsDeMasseSalariale' => $this->pointsDeMasseSalariale($indicateurs->masseSalariale($user)),
-            'enConge' => $user->peutConsulterPersonnel() ? $indicateurs->enCongeAujourdhui($user) : null,
+            'enConge' => $user->peutConsulterConges() ? $indicateurs->enCongeAujourdhui($user) : null,
             'fileDeTravail' => $indicateurs->fileDeTravail($user),
             'peutVoirLaFile' => $this->peutVoirLaFile($user),
-            'variables' => $user->peutPreparerPaie() && $user->peutConsulterPresence() ? $indicateurs->variablesDuMois($user) : null,
+            'variables' => $user->peutConsulterPaie() && $user->peutConsulterPresence() ? $indicateurs->variablesDuMois($user) : null,
             'paie' => $paie,
         ]);
     }

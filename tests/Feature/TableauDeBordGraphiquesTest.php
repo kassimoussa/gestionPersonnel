@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\ProfilDroits;
 use App\Livewire\TableauDeBord\Index;
+use App\Models\Antenne;
 use App\Models\Departement;
 use App\Models\Employe;
 use App\Models\FichePaie;
@@ -112,21 +113,44 @@ class TableauDeBordGraphiquesTest extends TestCase
         );
     }
 
-    public function test_les_petites_unites_au_dela_de_huit_lignes_sont_regroupees(): void
+    public function test_les_services_comptent_dans_leur_direction(): void
     {
-        foreach (range(1, 10) as $rang) {
+        $generale = Departement::factory()->create(['nom' => 'Direction générale']);
+        $emploi = Departement::factory()->create(['nom' => "Direction de l'Emploi", 'parent_departement_id' => $generale->id]);
+        $accueil = Departement::factory()->service()->create(['nom' => 'Service accueil', 'parent_departement_id' => $emploi->id]);
+        $antenne = Departement::factory()->service()->create(['nom' => 'Service antennes', 'parent_departement_id' => $accueil->id]);
+        $comptable = Departement::factory()->departement()->create(['nom' => 'Service Comptable', 'parent_departement_id' => $generale->id]);
+
+        Employe::factory()->count(2)->create(['departement_id' => $generale->id]);
+        Employe::factory()->count(1)->create(['departement_id' => $emploi->id]);
+        Employe::factory()->count(3)->create(['departement_id' => $accueil->id]);
+        Employe::factory()->count(2)->create(['departement_id' => $antenne->id]);
+        Employe::factory()->count(4)->create(['departement_id' => $comptable->id]);
+
+        $unites = app(Indicateurs::class)->effectifParUnite($this->creerCompteRh());
+
+        // Les services et leurs sous-services rejoignent la direction placée sous la Direction générale.
+        $this->assertSame(
+            [['nom' => "Direction de l'Emploi", 'effectif' => 6], ['nom' => 'Service Comptable', 'effectif' => 4], ['nom' => 'Direction générale', 'effectif' => 2]],
+            array_map(fn (array $unite) => ['nom' => $unite['nom'], 'effectif' => $unite['effectif']], $unites),
+        );
+    }
+
+    public function test_les_plus_petits_groupes_au_dela_de_dix_lignes_sont_regroupes(): void
+    {
+        foreach (range(1, 12) as $rang) {
             Employe::factory()->count($rang)->create(['departement_id' => Departement::factory()->create(['nom' => "Unité {$rang}"])->id]);
         }
 
         $unites = app(Indicateurs::class)->effectifParUnite($this->creerCompteRh());
 
-        $this->assertCount(8, $unites);
-        $this->assertSame('Unité 10', $unites[0]['nom']);
-        $this->assertSame('Unité 4', $unites[6]['nom']);
-        $this->assertSame('Autres unités', $unites[7]['nom']);
+        $this->assertCount(10, $unites);
+        $this->assertSame('Unité 12', $unites[0]['nom']);
+        $this->assertSame('Unité 4', $unites[8]['nom']);
+        $this->assertSame('Autres unités', $unites[9]['nom']);
         // Les trois plus petites : 3 + 2 + 1.
-        $this->assertSame(6, $unites[7]['effectif']);
-        $this->assertSame(55, array_sum(array_column($unites, 'effectif')));
+        $this->assertSame(6, $unites[9]['effectif']);
+        $this->assertSame(78, array_sum(array_column($unites, 'effectif')));
     }
 
     public function test_un_responsable_ne_voit_que_les_unites_de_son_perimetre(): void
@@ -223,6 +247,54 @@ class TableauDeBordGraphiquesTest extends TestCase
             ->assertSee('Effectif par unité')
             ->assertSee('Seule unité')
             ->assertSee('Deuxième unité');
+    }
+
+    public function test_l_effectif_par_antenne_compte_les_actifs_et_isole_ceux_sans_antenne(): void
+    {
+        $siege = Antenne::factory()->create(['nom' => 'Siège']);
+        $obock = Antenne::factory()->create(['nom' => 'Obock']);
+        Antenne::factory()->create(['nom' => 'Antenne vide']);
+        Employe::factory()->count(3)->create(['antenne_id' => $siege->id]);
+        Employe::factory()->count(1)->create(['antenne_id' => $obock->id]);
+        Employe::factory()->inactif()->create(['antenne_id' => $obock->id]);
+        Employe::factory()->count(2)->create();
+
+        $antennes = app(Indicateurs::class)->effectifParAntenne($this->creerCompteRh());
+
+        $this->assertSame(
+            [['nom' => 'Siège', 'effectif' => 3], ['nom' => 'Sans antenne', 'effectif' => 2], ['nom' => 'Obock', 'effectif' => 1]],
+            array_map(fn (array $antenne) => ['nom' => $antenne['nom'], 'effectif' => $antenne['effectif']], $antennes),
+        );
+    }
+
+    public function test_un_responsable_ne_voit_que_les_antennes_de_son_equipe(): void
+    {
+        $manager = Employe::factory()->create();
+        $sienne = Departement::factory()->create(['responsable_id' => $manager->id]);
+        $siege = Antenne::factory()->create(['nom' => 'Siège']);
+        Employe::factory()->count(2)->create(['departement_id' => $sienne->id, 'antenne_id' => $siege->id]);
+        Employe::factory()->count(3)->create(['antenne_id' => Antenne::factory()->create(['nom' => 'Ailleurs'])->id]);
+
+        $antennes = app(Indicateurs::class)->effectifParAntenne(User::factory()->create(['employe_id' => $manager->id]));
+
+        $this->assertSame([['nom' => 'Siège', 'effectif' => 2]], array_map(fn (array $antenne) => ['nom' => $antenne['nom'], 'effectif' => $antenne['effectif']], $antennes));
+        $this->assertSame([], app(Indicateurs::class)->effectifParAntenne(User::factory()->create()));
+    }
+
+    public function test_le_graphique_d_effectif_par_antenne_exige_au_moins_deux_lignes(): void
+    {
+        Employe::factory()->count(2)->create();
+
+        // Tout le monde sans antenne : une seule ligne, rien à comparer.
+        Livewire::actingAs($this->creerCompteRh())->test(Index::class)->assertDontSee('Effectif par antenne');
+
+        Employe::factory()->create(['antenne_id' => Antenne::factory()->create(['nom' => 'Antenne de Dikhil'])->id]);
+
+        Livewire::actingAs($this->creerCompteRh())
+            ->test(Index::class)
+            ->assertSee('Effectif par antenne')
+            ->assertSee('Antenne de Dikhil')
+            ->assertSee('Sans antenne');
     }
 
     public function test_le_graphique_de_masse_salariale_apparait_avec_l_historique_de_paie(): void
