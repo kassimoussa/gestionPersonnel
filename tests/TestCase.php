@@ -11,11 +11,43 @@ use App\Models\Pointage;
 use App\Models\User;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Support\Facades\View;
+use RuntimeException;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 
 abstract class TestCase extends BaseTestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // Les tests ne dépendent pas de l'environnement du conteneur : la synchronisation de la pointeuse est
+        // désactivée, et les tests qui la concernent l'activent eux-mêmes.
+        config(['pointeuse.synchronisation.active' => false]);
+    }
+
+    /**
+     * Garde-fou : RefreshDatabase efface la base. Les tests ne tournent que sur une base en mémoire, jamais
+     * sur la base de travail (MySQL) ni sur la base de démonstration, même quand l'environnement du
+     * conteneur les désigne (mode démonstration : variables DB_* déjà définies, que phpunit.xml n'écrase pas).
+     * Pour lancer les tests dans ce cas :
+     * docker compose exec -e DB_CONNECTION=sqlite -e DB_DATABASE=:memory: app php artisan test.
+     *
+     * Le framework déclare cette méthode sans type de retour : elle ne peut pas en porter un ici.
+     *
+     * @return array<class-string, class-string>
+     */
+    protected function setUpTraits()
+    {
+        $connexion = config('database.default');
+
+        if (config("database.connections.{$connexion}.database") !== ':memory:') {
+            throw new RuntimeException("Les tests effaceraient la base « {$connexion} » : ils ne tournent que sur une base en mémoire (DB_CONNECTION=sqlite, DB_DATABASE=:memory:).");
+        }
+
+        return parent::setUpTraits();
+    }
+
     /**
      * Compte administrateur de l'application : il a tous les droits et il est
      * le seul à pouvoir en attribuer.

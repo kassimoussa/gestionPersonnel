@@ -1,0 +1,16 @@
+{
+    "Hello!": "Bonjour !",
+    "Regards,": "Cordialement,",
+    "Whoops!": "Oups !",
+    "All rights reserved.": "Tous droits réservés.",
+    "If you're having trouble clicking the \":actionText\" button, copy and paste the URL below\ninto your web browser:": "Si vous ne parvenez pas à cliquer sur le bouton « :actionText », copiez et collez l'adresse ci-dessous\ndans votre navigateur :",
+    "Reset Password": "Réinitialiser le mot de passe",
+    "Reset your password": "Réinitialisation de votre mot de passe",
+    "You are receiving this email because we received a password reset request for your account.": "Vous recevez ce courriel car nous avons reçu une demande de réinitialisation du mot de passe de votre compte.",
+    "This password reset link will expire in :count minutes.": "Ce lien de réinitialisation du mot de passe expirera dans :count minutes.",
+    "If you did not request a password reset, no further action is required.": "Si vous n'avez pas demandé cette réinitialisation, aucune action n'est requise.",
+    "Verify Email Address": "Vérifier l'adresse e-mail",
+    "Verify your email address": "Vérification de votre adresse e-mail",
+    "Please click the button below to verify your email address.": "Veuillez cliquer sur le bouton ci-dessous pour vérifier votre adresse e-mail.",
+    "If you did not create an account, no further action is required.": "Si vous n'avez pas créé de compte, aucune action n'est requise."
+}
