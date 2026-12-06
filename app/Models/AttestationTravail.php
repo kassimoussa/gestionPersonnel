@@ -60,6 +60,6 @@ class AttestationTravail extends Model
      */
     public function reference(): string
     {
-        return sprintf('%d/%s', $this->numero, ParametresApplication::courants()->nom_application);
+        return sprintf('%d/%s', $this->numero, ParametresApplication::REFERENCE_SERVICE);
     }
 }

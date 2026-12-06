@@ -67,7 +67,7 @@ class AttestationCongePdfTest extends TestCase
             ['Unité - Égalité - Paix', 'وحدة - مساواة - سلام'],
             ['Ministère du Travail', 'وزارة العمل'],
             ["Agence Nationale de l'Emploi", 'الوكالة الوطنية للتوظيف'],
-            ['Réf : N° 12/ANEFIP', 'رقم : 12/ANEFIP'],
+            ['Réf : N° 12/RH', 'رقم : 12/RH'],
             ['Date : 17 Octobre 2026', 'تاريخ : 17 أكتوبر 2026'],
             ['Le Directeur Général', 'المدير العام'],
         ];
@@ -140,10 +140,10 @@ class AttestationCongePdfTest extends TestCase
     {
         $html = $this->htmlDeLAttestation();
 
-        $this->assertSame(2, substr_count($html, '12/ANEFIP'));
+        $this->assertSame(2, substr_count($html, '12/RH'));
         $this->assertStringContainsString('17 Octobre 2026', $html);
         $arabe = new ArabePourPdf;
-        $this->assertStringContainsString($arabe->visuel('رقم : 12/ANEFIP'), $html);
+        $this->assertStringContainsString($arabe->visuel('رقم : 12/RH'), $html);
         $this->assertStringContainsString($arabe->visuel('تاريخ : 17 أكتوبر 2026'), $html);
     }
 

@@ -72,7 +72,7 @@ class CongesPersonnelTest extends TestCase
             ->set('motif', 'Congé annuel')
             ->call('enregistrer')
             ->assertHasNoErrors()
-            ->assertSee('Attestation n° 1/ANEFIP');
+            ->assertSee('Attestation n° 1/RH');
 
         $conge = Conge::sole();
         $this->assertSame(StatutConge::AttestationASigner, $conge->statut);
@@ -118,7 +118,7 @@ class CongesPersonnelTest extends TestCase
         Storage::disk(Conge::DISQUE)->assertExists($avecLettre->formulaire_signe_path);
         $this->actingAs($rh)->get(route('conges.piece', [$avecLettre, 'formulaire']))
             ->assertOk()
-            ->assertDownload('lettre.pdf');
+            ->assertHeader('Content-Disposition', 'inline; filename=lettre.pdf');
     }
 
     public function test_la_lettre_signee_doit_etre_un_pdf_ou_une_image(): void
@@ -396,7 +396,7 @@ class CongesPersonnelTest extends TestCase
 
         $this->actingAs($this->creerCompteRh())->get(route('conges.piece', [$conge, 'formulaire']))
             ->assertOk()
-            ->assertDownload('lettre.pdf');
+            ->assertHeader('Content-Disposition', 'inline; filename=lettre.pdf');
 
         // Aucun agent n'accède aux pièces, pas même le titulaire : elles lui sont remises.
         $sien = User::factory()->create(['employe_id' => $this->employe->id]);

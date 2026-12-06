@@ -106,7 +106,7 @@ class DelivranceAttestationTravailTest extends TestCase
         Livewire::actingAs($rh)
             ->test(Fiche::class, ['employe' => $this->employe])
             ->assertSee('Attestations de travail')
-            ->assertSee('N° 12/ANEFIP')
+            ->assertSee('N° 12/RH')
             ->assertSee('01/09/2026')
             ->assertSeeHtml(route('employes.attestation-travail', $attestation));
 

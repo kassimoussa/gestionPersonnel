@@ -29,7 +29,7 @@ class NumerotationAttestationsTest extends TestCase
 
         $this->assertSame(1, $attestation->numero);
         $this->assertSame(2026, $attestation->annee);
-        $this->assertSame('1/ANEFIP', $attestation->reference());
+        $this->assertSame('1/RH', $attestation->reference());
     }
 
     public function test_les_attestations_de_travail_et_de_conge_se_suivent_dans_le_meme_ordre(): void

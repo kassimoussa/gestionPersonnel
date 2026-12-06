@@ -89,8 +89,8 @@ class AttestationTravailPdfTest extends TestCase
         $this->travelTo('2026-11-02 09:00:00');
         $html = $this->htmlDeLAttestation();
 
-        $this->assertStringContainsString('Réf : N° 12/ANEFIP', $html);
-        $this->assertStringContainsString($arabe->visuel('رقم : 12/ANEFIP'), $html);
+        $this->assertStringContainsString('Réf : N° 12/RH', $html);
+        $this->assertStringContainsString($arabe->visuel('رقم : 12/RH'), $html);
         $this->assertStringContainsString('Date : 20 Octobre 2026', $html);
         $this->assertStringContainsString($arabe->visuel('تاريخ : 20 أكتوبر 2026'), $html);
     }

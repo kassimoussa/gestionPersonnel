@@ -212,7 +212,7 @@ class Conge extends Model
             return null;
         }
 
-        return sprintf('%d/%s', $this->numero_attestation, ParametresApplication::courants()->nom_application);
+        return sprintf('%d/%s', $this->numero_attestation, ParametresApplication::REFERENCE_SERVICE);
     }
 
     /**

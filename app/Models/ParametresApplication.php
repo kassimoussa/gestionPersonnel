@@ -21,6 +21,9 @@ class ParametresApplication extends Model
 
     public const NOM_DEFAUT = 'ANEFIP';
 
+    /** Service émetteur des documents de la RH : il suit le numéro dans la référence (« N° 10/RH »). */
+    public const REFERENCE_SERVICE = 'RH';
+
     public const SIGNATAIRE_FONCTION_DEFAUT = 'Directeur Général';
 
     public const SIGNATAIRE_FONCTION_ARABE_DEFAUT = 'المدير العام';
