@@ -52,6 +52,22 @@ class EcritureClasseurXlsx
         return $this;
     }
 
+    /**
+     * Le classeur complet, prêt à être envoyé au navigateur.
+     */
+    public function contenu(): string
+    {
+        $chemin = tempnam(sys_get_temp_dir(), 'classeur');
+
+        try {
+            $this->ecrire($chemin);
+
+            return (string) file_get_contents($chemin);
+        } finally {
+            unlink($chemin);
+        }
+    }
+
     public function ecrire(string $chemin): void
     {
         $archive = new ZipArchive;

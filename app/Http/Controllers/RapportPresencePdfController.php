@@ -43,6 +43,7 @@ class RapportPresencePdfController extends Controller
             'avecMisesAPied' => $resultat['synthese']['mises_a_pied'] > 0,
             'joursSansDonnees' => $resultat['joursSansDonnees'],
             'perimetre' => $requete->libellePerimetre(),
+            'antenne' => $requete->libelleAntenne(),
             'recherche' => $requete->recherche(),
             'seulementAnomalies' => $requete->seulementAnomalies(),
             'statuts' => StatutPresence::cases(),

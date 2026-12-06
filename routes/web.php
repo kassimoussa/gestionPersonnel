@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AbsencesPresenceExcelController;
 use App\Http\Controllers\AttestationCongePdfController;
 use App\Http\Controllers\AttestationTravailPdfController;
 use App\Http\Controllers\BulletinPaiePdfController;
@@ -11,6 +12,8 @@ use App\Http\Controllers\PieceJustificativeController;
 use App\Http\Controllers\RapportPresenceExcelController;
 use App\Http\Controllers\RapportPresencePdfController;
 use App\Http\Controllers\RecapitulatifCongesPdfController;
+use App\Http\Controllers\SoldesCongesExcelController;
+use App\Livewire\Antenne\Index as AntenneIndex;
 use App\Livewire\Comptes\Index as ComptesIndex;
 use App\Livewire\Conges\Personnel as CongesPersonnel;
 use App\Livewire\Contrat\Index as ContratIndex;
@@ -36,12 +39,14 @@ Route::get('dashboard', TableauDeBordIndex::class)
     ->name('dashboard');
 
 Route::view('profile', 'profile')
-    ->middleware(['auth'])
+    ->middleware(['auth', 'compte.actif'])
     ->name('profile');
 
 Route::middleware(['auth', 'verified', 'compte.actif'])->group(function () {
     Route::get('/departements', DepartementIndex::class)->name('departements.index');
+    Route::get('/antennes', AntenneIndex::class)->name('antennes.index');
     Route::get('/employes', EmployeIndex::class)->name('employes.index');
+    Route::get('/employes/soldes-conges/excel', SoldesCongesExcelController::class)->name('employes.soldes-conges.xlsx');
     Route::get('/employes/documents/{document}', DocumentEmployeController::class)->name('employes.document');
     Route::get('/employes/evenements/{evenement}/piece', PieceEvenementEmployeController::class)->name('employes.evenement.piece');
     Route::get('/employes/{employe}', EmployeFiche::class)->name('employes.fiche');
@@ -56,6 +61,7 @@ Route::middleware(['auth', 'verified', 'compte.actif'])->group(function () {
     Route::get('/presence/rapport', PresenceRapport::class)->name('presence.rapport');
     Route::get('/presence/rapport/pdf', RapportPresencePdfController::class)->name('presence.rapport.pdf');
     Route::get('/presence/rapport/excel', RapportPresenceExcelController::class)->name('presence.rapport.xlsx');
+    Route::get('/presence/rapport/absences', AbsencesPresenceExcelController::class)->name('presence.rapport.absences');
     Route::get('/presence/justificatifs', PresenceJustificatifs::class)->name('presence.justificatifs');
     Route::get('/presence/justificatifs/{justificatif}/piece', PieceJustificativeController::class)->name('presence.justificatif.piece');
     Route::get('/organigramme', OrganigrammeIndex::class)->name('organigramme.index');

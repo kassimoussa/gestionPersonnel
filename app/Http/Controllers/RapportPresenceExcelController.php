@@ -28,18 +28,13 @@ class RapportPresenceExcelController extends Controller
             ->feuille(
                 'Rapport',
                 $this->grille($requete, $resultat['lignes'], $parametres->joursWeekend(), $resultat['synthese']['mises_a_pied'] > 0),
-                [28, 26, ...array_fill(0, count($requete->jours()), 6), 11, 9, 9, 11, 9, 11],
+                [28, 26, 24, ...array_fill(0, count($requete->jours()), 6), 11, 9, 9, 11, 9, 11],
                 lignesFigees: 1,
                 colonnesFigees: 2,
             )
             ->feuille('Synthèse', $this->synthese($requete, $resultat), [34, 46], lignesFigees: 0);
 
-        $chemin = tempnam(sys_get_temp_dir(), 'rapport');
-        $classeur->ecrire($chemin);
-        $contenu = (string) file_get_contents($chemin);
-        unlink($chemin);
-
-        return response($contenu, 200, [
+        return response($classeur->contenu(), 200, [
             'Content-Type' => self::TYPE_XLSX,
             'Content-Disposition' => sprintf('attachment; filename="rapport-presence-%s-%s.xlsx"', $requete->debut()->toDateString(), $requete->fin()->toDateString()),
         ]);
@@ -81,6 +76,7 @@ class RapportPresenceExcelController extends Controller
         $entete = [
             ['valeur' => 'Employé', 'style' => 'entete'],
             ['valeur' => 'Département', 'style' => 'entete'],
+            ['valeur' => 'Antenne', 'style' => 'entete'],
             ...array_map(
                 fn ($jour) => ['valeur' => $jour->format('d/m'), 'style' => in_array($jour->dayOfWeekIso, $weekend, true) ? 'entete_weekend' : 'entete'],
                 $jours,
@@ -96,6 +92,7 @@ class RapportPresenceExcelController extends Controller
             $rangees[] = [
                 ['valeur' => $ligne['employe']->nomComplet(), 'style' => 'texte'],
                 ['valeur' => $ligne['employe']->departement?->nom ?? 'Sans département', 'style' => 'texte'],
+                ['valeur' => $ligne['employe']->antenne?->nom ?? 'Sans antenne', 'style' => 'texte'],
                 ...array_map(function (array $cellule) {
                     $statut = $cellule['statut'];
                     // Weekend et jours fériés : une cellule grisée, sans lettre répétée sur chaque ligne.
@@ -130,6 +127,10 @@ class RapportPresenceExcelController extends Controller
             ['Période', sprintf('du %s au %s', $requete->debut()->format('d/m/Y'), $requete->fin()->format('d/m/Y'))],
             ['Périmètre', $requete->libellePerimetre()],
         ];
+
+        if ($requete->libelleAntenne() !== null) {
+            $rangees[] = ['Antenne', $requete->libelleAntenne()];
+        }
 
         if ($requete->recherche() !== '') {
             $rangees[] = ['Recherche', $requete->recherche()];

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Livewire\Presence\Rapport;
+use App\Models\Antenne;
 use App\Models\Departement;
 use App\Models\Employe;
 use App\Models\Pointage;
@@ -59,14 +60,14 @@ class PresenceRapportExcelTest extends TestCase
         $lignes = $this->lignesDuClasseur(['du' => '2026-09-13', 'au' => '2026-09-19']);
 
         $this->assertSame(
-            ['Employé', 'Département', '13/09', '14/09', '15/09', '16/09', '17/09', '18/09', '19/09', 'Présences', 'Retards', 'Absences', 'Absences justifiées', 'Congés', 'Mises à pied'],
+            ['Employé', 'Département', 'Antenne', '13/09', '14/09', '15/09', '16/09', '17/09', '18/09', '19/09', 'Présences', 'Retards', 'Absences', 'Absences justifiées', 'Congés', 'Mises à pied'],
             $lignes[0],
         );
 
         // Présent le 13, en retard le 14, aucune donnée le 15, en cours le 16, à venir le 17,
         // et weekend (vendredi, samedi) laissé vide.
         $this->assertSame(
-            ['Moussa Demandeur', 'Comptabilité', 'P', 'R', '?', 'E', '–', '', '', '2', '1', '0', '0', '0', '0'],
+            ['Moussa Demandeur', 'Comptabilité', 'Sans antenne', 'P', 'R', '?', 'E', '–', '', '', '2', '1', '0', '0', '0', '0'],
             $lignes[1],
         );
         $this->assertCount(2, $lignes);
@@ -83,14 +84,30 @@ class PresenceRapportExcelTest extends TestCase
         $this->assertSame(['Moussa Demandeur'], array_column(array_slice($this->lignesDuClasseur(['du' => '2026-09-13', 'au' => '2026-09-16', 'filtre' => 'anomalies']), 1), 0));
     }
 
+    public function test_le_classeur_donne_l_antenne_de_chaque_employe_et_applique_le_filtre_de_la_page(): void
+    {
+        $dikhil = Antenne::factory()->create(['nom' => 'Antenne de Dikhil']);
+        $this->employe->update(['antenne_id' => $dikhil->id]);
+        Employe::factory()->create(['prenom' => 'Awa', 'nom' => 'Siege', 'departement_id' => $this->employe->departement_id, 'date_embauche' => '2026-01-05']);
+
+        $tous = $this->lignesDuClasseur(['du' => '2026-09-13', 'au' => '2026-09-16']);
+        $this->assertSame(
+            ['Moussa Demandeur' => 'Antenne de Dikhil', 'Awa Siege' => 'Sans antenne'],
+            array_column(array_slice($tous, 1), 2, 0),
+        );
+
+        $dikhilSeule = $this->lignesDuClasseur(['du' => '2026-09-13', 'au' => '2026-09-16', 'antenne' => (string) $dikhil->id]);
+        $this->assertSame(['Moussa Demandeur'], array_column(array_slice($dikhilSeule, 1), 0));
+    }
+
     public function test_une_periode_longue_garde_la_grille_complete(): void
     {
         $lignes = $this->lignesDuClasseur(['du' => '2026-07-01', 'au' => '2026-09-16']);
 
-        // 78 jours : deux colonnes d'identité, 78 jours, six totaux.
-        $this->assertCount(2 + 78 + 6, $lignes[0]);
-        $this->assertSame('01/07', $lignes[0][2]);
-        $this->assertCount(2 + 78 + 6, $lignes[1]);
+        // 78 jours : trois colonnes d'identité, 78 jours, six totaux.
+        $this->assertCount(3 + 78 + 6, $lignes[0]);
+        $this->assertSame('01/07', $lignes[0][3]);
+        $this->assertCount(3 + 78 + 6, $lignes[1]);
     }
 
     public function test_la_page_propose_l_export_excel_avec_ses_filtres(): void

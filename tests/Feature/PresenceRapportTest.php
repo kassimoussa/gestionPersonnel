@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\StatutPresence;
 use App\Livewire\Presence\Rapport;
+use App\Models\Antenne;
 use App\Models\Conge;
 use App\Models\Departement;
 use App\Models\Employe;
@@ -423,6 +424,51 @@ class PresenceRapportTest extends TestCase
         $composant->set('departement_id', $this->departement->id)
             ->assertSee('Moussa Demandeur')
             ->assertDontSee('Hodan Ailleurs');
+    }
+
+    public function test_le_rapport_se_restreint_a_une_antenne_et_la_synthese_suit(): void
+    {
+        $dikhil = Antenne::factory()->create(['nom' => 'Antenne de Dikhil']);
+        $this->employe->update(['antenne_id' => $dikhil->id]);
+        Employe::factory()->create(['prenom' => 'Awa', 'nom' => 'Siege', 'departement_id' => $this->departement->id, 'date_embauche' => '2026-01-05']);
+        $debut = CarbonImmutable::parse('2026-09-13');
+        $fin = CarbonImmutable::parse('2026-09-16');
+
+        $tous = app(RapportPresence::class)->consulter($this->compteManager, $debut, $fin);
+        $dikhilSeule = app(RapportPresence::class)->consulter($this->compteManager, $debut, $fin, antenneId: $dikhil->id);
+
+        $this->assertSame(2, $tous['synthese']['employes']);
+        $this->assertSame(['Moussa Demandeur'], array_map(fn (array $ligne) => $ligne['employe']->nomComplet(), $dikhilSeule['lignes']));
+        $this->assertSame(1, $dikhilSeule['synthese']['employes']);
+    }
+
+    public function test_la_page_filtre_par_antenne_et_la_montre_dans_la_grille(): void
+    {
+        $dikhil = Antenne::factory()->create(['nom' => 'Antenne de Dikhil']);
+        $this->employe->update(['antenne_id' => $dikhil->id]);
+        Employe::factory()->create(['prenom' => 'Awa', 'nom' => 'Siege', 'departement_id' => $this->departement->id]);
+
+        $composant = Livewire::actingAs($this->compteManager)
+            ->test(Rapport::class)
+            ->assertSee('Moussa Demandeur')->assertSee('Awa Siege')
+            ->assertSee('Antenne de Dikhil');
+
+        $composant->set('antenne_id', $dikhil->id)
+            ->assertSee('Moussa Demandeur')->assertDontSee('Awa Siege')
+            ->assertSee(route('presence.rapport.pdf', ['du' => now()->startOfMonth()->toDateString(), 'au' => now()->toDateString(), 'departement' => $this->departement->id, 'antenne' => $dikhil->id]));
+
+        // Une antenne qui n'existe pas est ignorée plutôt que de vider le rapport.
+        $composant->set('antenne_id', 9999)->assertSet('antenne_id', null)->assertSee('Awa Siege');
+    }
+
+    public function test_le_filtre_des_antennes_n_apparait_qu_une_fois_une_antenne_creee(): void
+    {
+        $page = Livewire::actingAs($this->compteManager)->test(Rapport::class);
+        $page->assertDontSee('Toutes les antennes');
+
+        Antenne::factory()->create();
+
+        Livewire::actingAs($this->compteManager)->test(Rapport::class)->assertSee('Toutes les antennes');
     }
 
     public function test_une_periode_invalide_affiche_un_message(): void

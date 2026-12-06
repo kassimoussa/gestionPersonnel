@@ -45,6 +45,7 @@
     <h1>Rapport de présence</h1>
     <p class="sous-titre">
         du {{ $debut->format('d/m/Y') }} au {{ $fin->format('d/m/Y') }} · {{ $perimetre }}
+        @if($antenne !== null) · antenne « {{ $antenne }} » @endif
         @if($recherche !== '') · recherche « {{ $recherche }} » @endif
         @if($seulementAnomalies) · seulement les employés avec des retards ou absences @endif
         · édité le {{ $genereLe->format('d/m/Y') }} par {{ $genereePar }}
@@ -113,7 +114,7 @@
         <tbody>
             @forelse($lignes as $ligne)
                 <tr>
-                    <td class="nom">{{ $ligne['employe']->nomComplet() }}<span class="departement">{{ $ligne['employe']->departement?->nom ?? 'Sans département' }}</span></td>
+                    <td class="nom">{{ $ligne['employe']->nomComplet() }}<span class="departement">{{ $ligne['employe']->departement?->nom ?? 'Sans département' }}@if($ligne['employe']->antenne) · {{ $ligne['employe']->antenne->nom }}@endif</span></td>
                     @if($avecGrille)
                         @foreach($ligne['jours'] as $cellule)
                             <td class="cellule s-{{ $cellule['statut']->value }}">{{ isset($sansLettre[$cellule['statut']->value]) ? '' : $cellule['statut']->abreviation() }}</td>

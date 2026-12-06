@@ -1,10 +1,57 @@
 @php($parametres = \App\Models\ParametresApplication::courants())
 <x-page titre="Rapport de présence" :sous-titre="'Statut par employé et par jour, calculé à partir des pointages, des congés approuvés et du calendrier (retard au-delà de '.$parametres->heureDebutTravail().' + '.$parametres->toleranceRetardMinutes().' min).'">
-    @if($urlPdf)
-        <x-slot name="actions">
+    <x-slot name="actions">
+        <button type="button" wire:click="ouvrirExport" class="bouton-secondaire"><x-icone nom="arrow-down-tray" class="h-4 w-4" />Exporter les absences</button>
+        @if($urlPdf)
             <a href="{{ $urlExcel }}" class="bouton-secondaire"><x-icone nom="document-duplicate" class="h-4 w-4" />Exporter en Excel</a>
             <a href="{{ $urlPdf }}" class="bouton-secondaire"><x-icone nom="document-text" class="h-4 w-4" />Exporter en PDF</a>
-        </x-slot>
+        @endif
+    </x-slot>
+
+    @if($exportOuvert)
+        <x-modale contexte="Rapport de présence" titre="Exporter les absences" sous-titre="Une ligne par employé absent sur le mois choisi, avec ses jours d'absence non justifiée et justifiée." largeur="sm" fermer="fermerExport">
+            <form x-on:submit.prevent>
+                <div class="modale-corps">
+                    <x-section-formulaire titre="Mois et périmètre" description="Ces filtres sont propres à l'export : ceux de la page ne changent pas. Les jours sans pointage importé ne sont pas comptés en absence.">
+                        <div class="sm:col-span-6">
+                            <label for="export-mois" class="etiquette">Mois</label>
+                            <select id="export-mois" wire:model.live="exportMois" class="champ">
+                                @foreach($moisPossibles as $mois)
+                                    <option value="{{ $mois['valeur'] }}">{{ $mois['libelle'] }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="sm:col-span-6">
+                            <label for="export-departement" class="etiquette">Département</label>
+                            <select id="export-departement" wire:model.live="exportDepartementId" class="champ">
+                                <option value="">{{ $estDg ? 'Tous les départements' : 'Tous mes départements' }}</option>
+                                @foreach($departements as $departement)
+                                    <option value="{{ $departement->id }}">{{ $departement->nom }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        @if($antennes->isNotEmpty())
+                            <div class="sm:col-span-6">
+                                <label for="export-antenne" class="etiquette">Antenne</label>
+                                <select id="export-antenne" wire:model.live="exportAntenneId" class="champ">
+                                    <option value="">Toutes les antennes</option>
+                                    @foreach($antennes as $antenne)
+                                        <option value="{{ $antenne->id }}">{{ $antenne->nom }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        @endif
+                    </x-section-formulaire>
+                </div>
+                <div class="modale-pied">
+                    <p class="text-sm text-tertiaire">Classeur Excel (.xlsx)</p>
+                    <div class="modale-pied-actions">
+                        <button type="button" wire:click="fermerExport" class="bouton-secondaire">Annuler</button>
+                        <a href="{{ $urlAbsences }}" wire:click="fermerExport" class="bouton-principal"><x-icone nom="arrow-down-tray" class="h-4 w-4" />Exporter en Excel</a>
+                    </div>
+                </div>
+            </form>
+        </x-modale>
     @endif
 
     <div class="panneau space-y-4">
@@ -27,7 +74,7 @@
         </div>
 
         {{-- Périmètre : qui est affiché. --}}
-        <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
             <div>
                 <label class="etiquette">Département</label>
                 <select wire:model.live="departement_id" class="champ">
@@ -37,6 +84,17 @@
                     @endforeach
                 </select>
             </div>
+            @if($antennes->isNotEmpty())
+                <div>
+                    <label class="etiquette">Antenne</label>
+                    <select wire:model.live="antenne_id" class="champ">
+                        <option value="">Toutes les antennes</option>
+                        @foreach($antennes as $antenne)
+                            <option value="{{ $antenne->id }}">{{ $antenne->nom }}</option>
+                        @endforeach
+                    </select>
+                </div>
+            @endif
             <div>
                 <label class="etiquette">Employé</label>
                 <div class="champ-icone">
@@ -57,6 +115,14 @@
             <p class="erreur">{{ $erreurPeriode }}</p>
         @endif
     </div>
+
+    @if($dispenses->isNotEmpty())
+        <p class="text-sm text-tertiaire">
+            <x-icone nom="information-circle" class="inline h-4 w-4 align-text-bottom" />
+            {{ $dispenses->count() }} {{ $dispenses->count() > 1 ? 'employés dispensés de pointage ne figurent' : 'employé dispensé de pointage ne figure' }} pas dans ce rapport :
+            {{ $dispenses->take(8)->map(fn ($employe) => $employe->nomComplet())->join(', ') }}{{ $dispenses->count() > 8 ? '…' : '' }}.
+        </p>
+    @endif
 
     @if($joursSansDonnees !== [])
         <div class="message-attention">
@@ -193,7 +259,7 @@
                                 <x-avatar :nom="$ligne['employe']->nomComplet()" :photo="$ligne['employe']->photoUrl()" taille="sm" />
                                 <div class="min-w-0">
                                     <span class="identite-nom">{{ $ligne['employe']->nomComplet() }}</span>
-                                    <span class="sous-ligne" title="{{ $ligne['employe']->departement?->nom }}">{{ $ligne['employe']->departement?->nom ?? 'Sans département' }}</span>
+                                    <span class="sous-ligne" title="{{ collect([$ligne['employe']->antenne?->nom, $ligne['employe']->departement?->nom])->filter()->join(' · ') }}">@if($ligne['employe']->antenne){{ $ligne['employe']->antenne->nom }} · @endif{{ $ligne['employe']->departement?->nom ?? 'Sans département' }}</span>
                                 </div>
                             </div>
                         </td>

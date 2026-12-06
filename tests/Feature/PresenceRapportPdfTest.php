@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Livewire\Presence\Rapport;
+use App\Models\Antenne;
 use App\Models\Departement;
 use App\Models\Employe;
 use App\Models\Pointage;
@@ -78,6 +79,24 @@ class PresenceRapportPdfTest extends TestCase
         $html = $this->htmlDuRapport(['du' => '2026-09-13', 'au' => '2026-09-16', 'filtre' => 'anomalies']);
         $this->assertStringContainsString('Moussa Demandeur', $html);
         $this->assertStringNotContainsString('Awa Comptable', $html);
+    }
+
+    public function test_le_pdf_indique_l_antenne_de_chaque_employe_et_applique_le_filtre_de_la_page(): void
+    {
+        $dikhil = Antenne::factory()->create(['nom' => 'Antenne de Dikhil']);
+        $this->employe->update(['antenne_id' => $dikhil->id]);
+        Employe::factory()->create(['prenom' => 'Awa', 'nom' => 'Siege', 'departement_id' => $this->employe->departement_id]);
+
+        $html = $this->htmlDuRapport(['du' => '2026-09-13', 'au' => '2026-09-16']);
+        $this->assertStringContainsString('Awa Siege', $html);
+        $this->assertStringContainsString('Moussa Demandeur', $html);
+        $this->assertStringContainsString('Antenne de Dikhil', $html);
+
+        $html = $this->htmlDuRapport(['du' => '2026-09-13', 'au' => '2026-09-16', 'antenne' => (string) $dikhil->id]);
+        $this->assertStringContainsString('Moussa Demandeur', $html);
+        $this->assertStringNotContainsString('Awa Siege', $html);
+        // Le filtre est rappelé en tête du document, comme la recherche.
+        $this->assertStringContainsString('antenne « Antenne de Dikhil »', $html);
     }
 
     public function test_au_dela_de_31_jours_le_pdf_n_imprime_que_les_totaux(): void

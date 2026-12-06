@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Antenne;
 use App\Services\Pointages\RapportPresence;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Validation\Validator;
@@ -28,6 +29,7 @@ class RapportPresenceRequest extends FormRequest
             'du' => ['required', 'date_format:Y-m-d'],
             'au' => ['required', 'date_format:Y-m-d', 'after_or_equal:du'],
             'departement' => ['nullable', 'integer'],
+            'antenne' => ['nullable', 'integer'],
             'q' => ['nullable', 'string', 'max:100'],
             'filtre' => ['nullable', Rule::in([RapportPresence::FILTRE_TOUS, RapportPresence::FILTRE_ANOMALIES])],
         ];
@@ -59,9 +61,33 @@ class RapportPresenceRequest extends FormRequest
         return CarbonImmutable::createFromFormat('!Y-m-d', (string) $this->input('au'));
     }
 
+    /**
+     * Le mois visé quand la période est exactement un mois civil (du 1er au dernier jour) : c'est le cas
+     * de l'export mensuel des absences, que l'on lance avec « Mois précédent ». Null pour toute autre période.
+     */
+    public function moisComplet(): ?CarbonImmutable
+    {
+        $debut = $this->debut();
+
+        return $debut->isSameDay($debut->startOfMonth()) && $this->fin()->isSameDay($debut->endOfMonth()) ? $debut : null;
+    }
+
     public function departementId(): ?int
     {
         return (int) $this->input('departement') ?: null;
+    }
+
+    public function antenneId(): ?int
+    {
+        return (int) $this->input('antenne') ?: null;
+    }
+
+    /**
+     * Nom de l'antenne choisie, quand le rapport est restreint à l'une d'elles.
+     */
+    public function libelleAntenne(): ?string
+    {
+        return $this->antenneId() ? Antenne::find($this->antenneId())?->nom : null;
     }
 
     public function recherche(): string
@@ -105,6 +131,7 @@ class RapportPresenceRequest extends FormRequest
             $this->departementId(),
             $this->recherche(),
             $this->filtre(),
+            $this->antenneId(),
         );
     }
 
