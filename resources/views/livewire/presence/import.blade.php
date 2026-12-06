@@ -1,4 +1,4 @@
-<x-page titre="Import des pointages" sous-titre="Fichier CSV exporté par la pointeuse, à importer une fois par semaine. Format attendu (provisoire) : colonnes matricule_pointeuse;date;heure;type, voir docs/format-import-pointages.md.">
+<x-page titre="Import des pointages" :sous-titre="$synchronisation ? 'Les pointages se synchronisent automatiquement avec la pointeuse, chaque minute. Le fichier CSV ne sert plus qu\'à rattraper une période manquante.' : 'Fichier CSV exporté par la pointeuse, à importer une fois par semaine. Format attendu (provisoire) : colonnes matricule_pointeuse;date;heure;type, voir docs/format-import-pointages.md.'">
     <x-slot name="actions">
         <button wire:click="nouveau" class="bouton-principal"><x-icone nom="arrow-up-tray" class="h-4 w-4" />Importer un fichier</button>
     </x-slot>
@@ -49,6 +49,38 @@ A001;2026-09-14;17:31;sortie</pre>
         </x-modale>
     @endif
 
+    @if($synchronisation)
+        {{-- Synchronisation automatique : le logiciel de la pointeuse est relu chaque minute. --}}
+        @php($enPanne = $synchronisation->estEnPanne())
+        <div class="{{ $enPanne ? 'message-attention' : 'message-succes' }} max-w-3xl space-y-1">
+            <p class="font-medium">Synchronisation automatique avec la pointeuse</p>
+            @if($synchronisation->derniere_reussite_at)
+                <p>Dernière synchronisation réussie : {{ $synchronisation->derniere_reussite_at->format('d/m/Y à H:i') }} ({{ $synchronisation->derniere_reussite_at->diffForHumans() }}), {{ $synchronisation->pointages_lus }} passage(s) de badge lu(s) aujourd'hui.</p>
+            @else
+                <p>Aucune synchronisation n'a encore réussi.</p>
+            @endif
+            @if($synchronisation->dernier_message)
+                <p>Dernière erreur ({{ $synchronisation->echecs_consecutifs }} échec(s) de suite) : {{ $synchronisation->dernier_message }}</p>
+            @endif
+            @if($enPanne)
+                <p>Les pointages ne sont plus à jour. En attendant, vous pouvez importer le fichier de la pointeuse.</p>
+            @else
+                <p>Les pointages se mettent à jour chaque minute : l'import d'un fichier n'est plus nécessaire, sauf pour rattraper une période manquante.</p>
+            @endif
+            <p><button type="button" wire:click="synchroniserMaintenant" wire:loading.attr="disabled" wire:target="synchroniserMaintenant" class="bouton-lien-principal"><span wire:loading.remove wire:target="synchroniserMaintenant">Synchroniser maintenant</span><span wire:loading wire:target="synchroniserMaintenant">Synchronisation en cours…</span></button></p>
+        </div>
+
+        @if($informationSynchronisation)
+            <div class="{{ $erreurSynchronisation ? 'message-erreur' : 'message-succes' }} max-w-3xl">{{ $informationSynchronisation }}</div>
+        @endif
+
+        @if(! empty($synchronisation->matricules_inconnus))
+            <div class="message-attention max-w-3xl space-y-1">
+                <p class="font-medium">{{ count($synchronisation->matricules_inconnus) }} matricule(s) lu(s) dans la pointeuse sont inconnus de l'application</p>
+                <p>{{ implode(', ', array_slice($synchronisation->matricules_inconnus, 0, 15)) }}{{ count($synchronisation->matricules_inconnus) > 15 ? '…' : '' }}. Renseignez le « matricule pointeuse » de ces employés dans leur fiche : leurs pointages ne sont pas pris en compte tant qu'ils sont inconnus.</p>
+            </div>
+        @endif
+    @else
     {{-- Rythme hebdomadaire : jusqu'où les pointages sont importés, et un rappel au-delà de sept jours. --}}
     <div class="{{ $enRetard ? 'message-attention' : 'message-succes' }} max-w-3xl space-y-1">
         @if($dernierJourImporte)
@@ -65,6 +97,7 @@ A001;2026-09-14;17:31;sortie</pre>
             <p>Exportez le fichier de la pointeuse et importez-le ici : un import par semaine suffit.</p>
         @endif
     </div>
+    @endif
 
     @if($dernierImport)
         <div class="{{ $dernierImport->nombre_erreurs > 0 ? 'message-attention' : 'message-succes' }} max-w-3xl space-y-1">
@@ -101,8 +134,8 @@ A001;2026-09-14;17:31;sortie</pre>
                                 —
                             @endif
                         </td>
-                        <td class="secondaire">{{ $import->importePar?->name ?? '—' }}</td>
-                        <td class="montant">{{ $import->nombre_lignes_traitees }}</td>
+                        <td class="secondaire">{{ $import->importePar?->name ?? ($import->importe_par_id === null && str_starts_with($import->nom_fichier, 'Synchronisation') ? 'Automatique' : '—') }}</td>
+                        <td class="montant">{{ $import->importe_par_id === null && str_starts_with($import->nom_fichier, 'Synchronisation') ? '—' : $import->nombre_lignes_traitees }}</td>
                         <td class="secondaire whitespace-nowrap">
                             {{ $import->pointages_crees }} créés · {{ $import->pointages_mis_a_jour }} mis à jour
                             @if($import->jours_ignores > 0)

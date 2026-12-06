@@ -1,5 +1,9 @@
 # Format d'import des pointages
 
+> **Ce fichier n'est plus la seule voie** : l'application peut aussi synchroniser les pointages
+> automatiquement, chaque minute, avec le logiciel de la pointeuse (`synchronisation-pointeuse.md`).
+> L'import d'un fichier sert alors à rattraper une période manquante.
+>
 > **Format provisoire, à ajuster une fois qu'un vrai export de la machine sera disponible.**
 > Le modèle exact de la pointeuse à empreinte n'est pas encore connu. Ce document décrit
 > le format CSV générique accepté aujourd'hui par l'écran *Présence → Import pointeuse*.

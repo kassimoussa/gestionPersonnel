@@ -22,6 +22,10 @@ use Illuminate\Support\Facades\DB;
  * - un jour déjà importé est fusionné (arrivée la plus tôt, départ le plus tard),
  *   ce qui rend un ré-import idempotent ;
  * - un jour saisi manuellement fait foi : ses lignes sont ignorées et journalisées.
+ *
+ * La synchronisation automatique (SynchroniseurPointeuse) passe par appliquer() en mode « synchronisation » : elle
+ * relit la journée à chaque minute, donc ne compte et n'écrit que les changements réels, n'enregistre pas
+ * d'erreurs répétitives, et regroupe ses pointages dans un seul enregistrement par jour.
  */
 class ImportateurPointages
 {
@@ -29,7 +33,14 @@ class ImportateurPointages
 
     public function importer(string $chemin, string $nomFichier, User $importePar): ResultatImport
     {
-        $lecture = $this->lecteur->lire($chemin);
+        return $this->appliquer($this->lecteur->lire($chemin), $nomFichier, $importePar);
+    }
+
+    /**
+     * Applique des lignes déjà lues, d'un fichier ou de la synchronisation.
+     */
+    public function appliquer(ResultatLecture $lecture, string $nomSource, ?User $importePar, bool $synchronisation = false): ResultatImport
+    {
         $erreurs = $lecture->erreurs;
 
         $employes = $this->employesParMatricule($lecture->lignes);
@@ -39,6 +50,10 @@ class ImportateurPointages
             $employe = $employes->get($ligne->matricule);
 
             if ($employe === null) {
+                if ($synchronisation) {
+                    continue;
+                }
+
                 $erreurs[] = [
                     'ligne' => $ligne->numeroLigne,
                     'message' => "Aucun employé avec le matricule pointeuse « {$ligne->matricule} ».",
@@ -71,11 +86,12 @@ class ImportateurPointages
         $misAJour = 0;
         $ignores = 0;
 
-        $import = DB::transaction(function () use ($nomFichier, $importePar, $lecture, $journees, &$erreurs, &$crees, &$misAJour, &$ignores): ImportPointages {
-            $import = ImportPointages::create([
-                'nom_fichier' => $nomFichier,
-                'importe_par_id' => $importePar->id,
-            ]);
+        $import = DB::transaction(function () use ($nomSource, $importePar, $lecture, $journees, $synchronisation, &$erreurs, &$crees, &$misAJour, &$ignores): ImportPointages {
+            $import = ($synchronisation ? ImportPointages::query()->where('nom_fichier', $nomSource)->whereNull('importe_par_id')->first() : null)
+                ?? ImportPointages::create([
+                    'nom_fichier' => $nomSource,
+                    'importe_par_id' => $importePar?->id,
+                ]);
 
             foreach ($journees as $journee) {
                 /** @var Employe $employe */
@@ -101,6 +117,11 @@ class ImportateurPointages
                 }
 
                 if ($existant->source === SourcePointage::Manuel) {
+                    // La synchronisation relit la journée chaque minute : un pointage saisi à la main fait foi, sans bruit.
+                    if ($synchronisation) {
+                        continue;
+                    }
+
                     $erreurs[] = [
                         'ligne' => $journee['lignes'][0],
                         'message' => sprintf(
@@ -116,8 +137,16 @@ class ImportateurPointages
                     continue;
                 }
 
-                $existant->heure_arrivee = $this->plusTot($existant->heure_arrivee, $journee['arrivee']);
-                $existant->heure_depart = $this->plusTard($existant->heure_depart, $journee['depart']);
+                $arrivee = $this->plusTot($existant->heure_arrivee, $journee['arrivee']);
+                $depart = $this->plusTard($existant->heure_depart, $journee['depart']);
+
+                // Relue chaque minute, la journée ne change le plus souvent pas : on n'y touche pas.
+                if ($synchronisation && $arrivee === $existant->heure_arrivee && $depart === $existant->heure_depart) {
+                    continue;
+                }
+
+                $existant->heure_arrivee = $arrivee;
+                $existant->heure_depart = $depart;
                 $existant->import_id = $import->id;
                 $existant->save();
                 $misAJour++;
@@ -127,6 +156,25 @@ class ImportateurPointages
 
             // Période couverte par le fichier : de sa première à sa dernière date lue, matricule connu ou non.
             $dates = array_map(fn (LignePointeuse $ligne) => $ligne->date, $lecture->lignes);
+
+            if ($synchronisation) {
+                // Un seul enregistrement par jour : les compteurs s'additionnent d'une minute à l'autre, et une
+                // minute sans changement n'en laisse aucun.
+                if ($crees + $misAJour === 0 && $import->wasRecentlyCreated) {
+                    $import->delete();
+
+                    return $import;
+                }
+
+                $import->update([
+                    'date_debut' => $dates === [] ? $import->date_debut : min(array_filter([$import->date_debut?->toDateString(), min($dates)])),
+                    'date_fin' => $dates === [] ? $import->date_fin : max(array_filter([$import->date_fin?->toDateString(), max($dates)])),
+                    'pointages_crees' => $import->pointages_crees + $crees,
+                    'pointages_mis_a_jour' => $import->pointages_mis_a_jour + $misAJour,
+                ]);
+
+                return $import;
+            }
 
             $import->update([
                 'date_debut' => $dates === [] ? null : min($dates),

@@ -4,8 +4,10 @@ namespace App\Livewire\Presence;
 
 use App\Models\ImportPointages;
 use App\Models\Pointage;
+use App\Models\SynchronisationPointeuse;
 use App\Services\Pointages\CouvertureImports;
 use App\Services\Pointages\ImportateurPointages;
+use App\Services\Pointages\Synchronisation\SynchroniseurPointeuse;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
@@ -33,6 +35,11 @@ class Import extends Component
 
     public int $joursIgnores = 0;
 
+    /** Bilan de la dernière synchronisation lancée à la main depuis cette page. */
+    public ?string $informationSynchronisation = null;
+
+    public bool $erreurSynchronisation = false;
+
     public function mount(): void
     {
         $this->authorize('importer', Pointage::class);
@@ -51,6 +58,7 @@ class Import extends Component
             'dernierJourImporte' => $couverture->dernierJourImporte(),
             'joursDepuisLeDernierImport' => $couverture->joursDepuisLeDernierImport(),
             'enRetard' => $couverture->estEnRetard(),
+            'synchronisation' => SynchronisationPointeuse::estActive() ? SynchronisationPointeuse::courante() : null,
             'imports' => $imports,
             'dernierImport' => $this->dernierImportId ? $imports->firstWhere('id', $this->dernierImportId) : null,
             'importDetaille' => $this->detailsImportId ? $imports->firstWhere('id', $this->detailsImportId) : null,
@@ -78,6 +86,22 @@ class Import extends Component
         $this->joursIgnores = $resultat->joursIgnores;
 
         $this->reset(['fichier', 'formulaireOuvert']);
+    }
+
+    /**
+     * Lance la synchronisation sans attendre la minute suivante : aujourd'hui et la veille.
+     */
+    public function synchroniserMaintenant(SynchroniseurPointeuse $synchroniseur): void
+    {
+        $this->authorize('importer', Pointage::class);
+        abort_unless(SynchronisationPointeuse::estActive(), 404);
+
+        $resultat = $synchroniseur->synchroniser(1);
+
+        $this->erreurSynchronisation = ! $resultat->aReussi();
+        $this->informationSynchronisation = $resultat->aReussi()
+            ? sprintf('Synchronisation terminée : %d passage(s) de badge lu(s), %d pointage(s) créé(s), %d mis à jour.', $resultat->pointagesLus, $resultat->pointagesCrees, $resultat->pointagesMisAJour)
+            : $resultat->erreur;
     }
 
     public function nouveau(): void
