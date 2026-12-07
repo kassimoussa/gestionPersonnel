@@ -1,4 +1,4 @@
-# Terminaison HTTPS. APP_DOMAIN et APP_TLS viennent de .env.production.
+# Terminaison HTTPS. APP_DOMAIN et APP_TLS viennent des variables d'environnement de la stack.
 #  - APP_TLS = adresse e-mail de contact : certificat Let's Encrypt obtenu et renouvelé
 #    automatiquement (APP_DOMAIN = nom de domaine public ; ports 80 et 443 joignables
 #    depuis internet).

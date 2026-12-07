@@ -157,7 +157,28 @@ Les tests utilisent SQLite en mémoire (voir `phpunit.xml`) et ne touchent pas �
 
 Une configuration Docker de production est fournie : PHP-FPM, nginx, MySQL, le scheduler et Caddy,
 qui gère le HTTPS (certificat Let's Encrypt automatique, ou certificat local pour un réseau
-interne). Au démarrage, les migrations sont appliquées.
+interne). Au démarrage, les migrations sont appliquées. Le fichier `docker-compose.prod.yml`
+n'a besoin d'aucun fichier d'environnement ni de fichier monté : il se lance en ligne de commande
+comme dans Portainer, avec les mêmes variables (modèle : `.env.production.example`).
+
+### Avec Portainer
+
+1. *Stacks → Add stack → Repository* : URL du dépôt (avec identifiants ou jeton d'accès s'il est
+   privé), branche `main`, *Compose path* `docker-compose.prod.yml`. Les images se construisent sur
+   le serveur (premier démarrage : plusieurs minutes).
+2. *Environment variables* (mode avancé : coller le contenu du modèle) : `APP_KEY`, `APP_URL`,
+   `APP_DOMAIN`, `APP_TLS`, `DB_PASSWORD`, `DB_ROOT_PASSWORD` sont obligatoires, le reste a une valeur
+   par défaut. Pas d'espace, de guillemet ni de `$` dans les mots de passe. Générer la clé :
+   `echo "base64:$(openssl rand -base64 32)"`.
+3. *Deploy the stack*. Si les ports 80 et 443 sont pris par un autre service, changer `HTTP_PORT` et
+   `HTTPS_PORT`, ou retirer le service `caddy` et placer le conteneur `web` derrière le proxy existant.
+4. Mise à jour : *Pull and redeploy* sur la stack. Les migrations s'appliquent au redémarrage.
+
+Les commandes `artisan` ci-dessous se lancent depuis *Containers → conteneur `app` → Console*
+(utilisateur `www-data`, sans le préfixe `$dc exec -u www-data app`). L'import d'un dump demande une
+redirection de fichier : en SSH sur le serveur, `docker exec -i <stack>-mysql-1 sh -c '…' < sauvegarde.sql`.
+
+### En ligne de commande
 
 ```bash
 cp .env.production.example .env.production
@@ -165,7 +186,9 @@ cp .env.production.example .env.production
 docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build
 ```
 
-Première mise en service : les rôles, puis le premier compte administrateur. L'inscription publique
+### Première mise en service
+
+Avec une base vide, les rôles, puis le premier compte administrateur. L'inscription publique
 est fermée, le compte se crée donc en ligne de commande.
 
 ```bash
@@ -176,10 +199,18 @@ $dc exec -u www-data -e HOME=/tmp app php artisan tinker --execute 'App\Models\U
 $dc exec -u www-data app php artisan roles:assigner-admin admin@exemple.com
 ```
 
+Pour repartir d'une sauvegarde plutôt que d'une base vide (pile démarrée, donc déjà migrée), importer le
+dump, qui supprime et recrée toutes les tables, puis remplacer le compte administrateur de la sauvegarde :
+
+```bash
+$dc exec -T mysql sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" --default-character-set=utf8mb4 "$MYSQL_DATABASE"' < sauvegarde.sql
+$dc exec -u www-data -e HOME=/tmp app php artisan tinker --execute '$u = App\Models\User::where("email", "admin@rh.test")->firstOrFail(); $u->forceFill(["email" => "admin@exemple.com", "password" => "mot-de-passe-fort"])->save();'
+```
+
 Ne lancez pas `db:seed` sans `--class` en production : il créerait le compte de test.
 Les données vivent dans les volumes Docker `mysql-data` (base) et `storage-data` (photos,
-justificatifs, documents) : à sauvegarder régulièrement. Mise à jour : récupérer le nouveau code
-(`git pull`), puis relancer la commande `up -d --build`.
+justificatifs, documents) : à sauvegarder régulièrement. Mise à jour en ligne de commande : récupérer
+le nouveau code (`git pull`), puis relancer la commande `up -d --build`.
 
 ## Documentation
 
