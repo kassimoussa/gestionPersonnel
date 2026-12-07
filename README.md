@@ -209,8 +209,23 @@ $dc exec -u www-data -e HOME=/tmp app php artisan tinker --execute '$u = App\Mod
 
 Ne lancez pas `db:seed` sans `--class` en production : il créerait le compte de test.
 Les données vivent dans les volumes Docker `mysql-data` (base) et `storage-data` (photos,
-justificatifs, documents) : à sauvegarder régulièrement. Mise à jour en ligne de commande : récupérer
-le nouveau code (`git pull`), puis relancer la commande `up -d --build`.
+justificatifs, documents). Mise à jour en ligne de commande : récupérer le nouveau code (`git pull`),
+puis relancer la commande `up -d --build`.
+
+### Sauvegardes
+
+`docker/sauvegarde.sh` écrit un dump compressé de la base et une archive des pièces jointes, garde
+14 jours de sauvegardes (celles du 1er du mois, un an) et peut les copier sur une autre machine
+(`SAUVEGARDE_DISTANT`, indispensable : une sauvegarde qui reste sur le serveur ne protège pas de sa
+perte). Elle ne laisse aucun fichier à moitié écrit et sort en erreur si le dump est incomplet. À
+planifier avec `crontab -e`, depuis le dossier du projet :
+
+```bash
+30 1 * * * cd /chemin/gestionPersonnel && SAUVEGARDE_DISTANT=utilisateur@hote:/sauvegardes/gp ./docker/sauvegarde.sh >> "$HOME/sauvegarde.log" 2>&1
+```
+
+Les options et la restauration sont détaillées en tête du script. Les fichiers produits contiennent des
+données du personnel : ni e-mail, ni dépôt git.
 
 ## Documentation
 

@@ -17,6 +17,7 @@ phpunit.xml
 .env
 .env.*
 *.xlsx
+*.sqlite
 *:Zone.Identifier
 
 # Dépendances et artefacts reconstruits pendant le build
