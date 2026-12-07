@@ -1,3 +1,10 @@
+{
+	# Un navigateur n'envoie pas de nom de serveur (SNI) quand on tape une adresse IP. Sans cette ligne, Caddy
+	# cherche un certificat pour l'adresse locale de la connexion, qui dans Docker est celle du conteneur : la
+	# connexion échoue (ERR_SSL_PROTOCOL_ERROR). Avec un nom de domaine, elle est sans effet.
+	default_sni {$APP_DOMAIN}
+}
+
 # Terminaison HTTPS. APP_DOMAIN et APP_TLS viennent des variables d'environnement de la stack.
 #  - APP_TLS = adresse e-mail de contact : certificat Let's Encrypt obtenu et renouvelé
 #    automatiquement (APP_DOMAIN = nom de domaine public ; ports 80 et 443 joignables

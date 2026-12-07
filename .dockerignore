@@ -16,8 +16,10 @@ phpunit.xml
 # Secrets et données locales : jamais dans l'image
 .env
 .env.*
-*.xlsx
-*.sqlite
+**/*.xlsx
+**/*.sqlite
+**/*.sql
+**/*.tar.gz
 *:Zone.Identifier
 
 # Dépendances et artefacts reconstruits pendant le build
