@@ -82,7 +82,7 @@ class Saisie extends Component
         $user = auth()->user();
 
         return view('livewire.presence.saisie', [
-            'employes' => $user->employesSupervises()->where('actif', true)->orderBy('nom')->orderBy('prenom')->get(),
+            'employes' => $user->employesSupervises()->where('actif', true)->orderBy('prenom')->orderBy('nom')->get(),
             'employesTrouves' => $this->employesTrouves(),
             'employeChoisi' => $this->employeChoisi(),
             'pointages' => Pointage::query()
@@ -102,7 +102,10 @@ class Saisie extends Component
     {
         return [
             'date' => 'date',
-            'employe' => Employe::select('nom')->whereColumn('employes.id', 'pointages.employe_id'),
+            'employe' => [
+                Employe::select('prenom')->whereColumn('employes.id', 'pointages.employe_id'),
+                Employe::select('nom')->whereColumn('employes.id', 'pointages.employe_id'),
+            ],
             'heure_arrivee' => 'heure_arrivee',
             'heure_depart' => 'heure_depart',
             'source' => 'source',

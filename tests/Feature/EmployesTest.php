@@ -93,6 +93,17 @@ class EmployesTest extends TestCase
         $this->assertTrue($employe->fresh()->actif);
     }
 
+    public function test_la_liste_est_triee_par_prenom_puis_par_nom_par_defaut(): void
+    {
+        foreach ([['Zahra', 'Abdi'], ['Ali', 'Zeid'], ['Ali', 'Abdi']] as [$prenom, $nom]) {
+            Employe::factory()->create(['prenom' => $prenom, 'nom' => $nom]);
+        }
+
+        Livewire::actingAs($this->creerCompteRh())
+            ->test(Index::class)
+            ->assertSeeInOrder(['Ali Abdi', 'Ali Zeid', 'Zahra Abdi']);
+    }
+
     public function test_la_liste_se_filtre_par_statut(): void
     {
         Employe::factory()->create(['prenom' => 'Awa', 'nom' => 'Active']);

@@ -24,8 +24,8 @@ class SoldesCongesExcelController extends Controller
         $employes = $requete->user()->employesSupervises()
             ->with(['departement', 'antenne'])
             ->filtresDeListe($requete->recherche(), $requete->statut(), $requete->antenne())
-            ->orderBy('nom')
             ->orderBy('prenom')
+            ->orderBy('nom')
             ->get();
 
         $soldes = $soldesDeConges->pourEmployes($employes, $annee);

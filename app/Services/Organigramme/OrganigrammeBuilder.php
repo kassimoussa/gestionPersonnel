@@ -32,8 +32,8 @@ class OrganigrammeBuilder
 
         $parDepartement = Employe::query()
             ->where('actif', true)
-            ->orderBy('nom')
             ->orderBy('prenom')
+            ->orderBy('nom')
             ->get()
             ->groupBy(fn (Employe $employe) => $employe->departement_id ?? 0);
 

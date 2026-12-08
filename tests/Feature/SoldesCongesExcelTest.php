@@ -64,6 +64,16 @@ class SoldesCongesExcelTest extends TestCase
         );
     }
 
+    public function test_les_lignes_suivent_l_ordre_de_la_page_des_employes_prenom_puis_nom(): void
+    {
+        Employe::factory()->create(['prenom' => 'Zahra', 'nom' => 'Abdi']);
+        Employe::factory()->create(['prenom' => 'Ali', 'nom' => 'Zeid']);
+
+        $employes = array_column(array_slice($this->lignesDuClasseur(), 1), 1);
+
+        $this->assertSame(['Ali Zeid', 'Zahra Abdi'], $employes);
+    }
+
     public function test_les_soldes_calcules_en_une_fois_sont_ceux_de_la_fiche_de_chaque_employe(): void
     {
         $employes = collect([
@@ -113,12 +123,12 @@ class SoldesCongesExcelTest extends TestCase
 
         $noms = fn (array $parametres) => array_column(array_slice($this->lignesDuClasseur($parametres), 1), 1);
 
-        $this->assertSame(['Awa Alpha', 'Idil Beta', 'Hodan Gamma'], $noms([]));
+        $this->assertSame(['Awa Alpha', 'Hodan Gamma', 'Idil Beta'], $noms([]));
         $this->assertSame(['Idil Beta'], $noms(['q' => 'idil']));
         $this->assertSame(['Awa Alpha', 'Idil Beta'], $noms(['statut' => 'actifs']));
         $this->assertSame(['Hodan Gamma'], $noms(['statut' => 'inactifs']));
         $this->assertSame(['Awa Alpha'], $noms(['antenne' => (string) $dikhil->id]));
-        $this->assertSame(['Idil Beta', 'Hodan Gamma'], $noms(['antenne' => 'aucune']));
+        $this->assertSame(['Hodan Gamma', 'Idil Beta'], $noms(['antenne' => 'aucune']));
         // Un employé sorti est identifié dans le classeur.
         $this->assertSame('Inactif', $this->lignesDuClasseur(['statut' => 'inactifs'])[1][4]);
     }

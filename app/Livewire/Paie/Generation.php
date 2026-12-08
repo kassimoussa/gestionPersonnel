@@ -215,8 +215,8 @@ class Generation extends Component
             ->where('actif', true)
             ->whereNotIn('id', $fiches->pluck('employe_id'))
             ->with('contrats')
-            ->orderBy('nom')
             ->orderBy('prenom')
+            ->orderBy('nom')
             ->get();
 
         if ($inclureSansContrat) {

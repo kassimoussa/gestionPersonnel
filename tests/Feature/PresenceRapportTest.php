@@ -217,6 +217,17 @@ class PresenceRapportTest extends TestCase
         $this->assertSame(['2026-09-13', '2026-09-15'], array_map(fn (CarbonImmutable $jour) => $jour->toDateString(), $jours));
     }
 
+    public function test_les_employes_du_rapport_sont_classes_par_prenom_puis_par_nom(): void
+    {
+        foreach ([['Zahra', 'Abdi'], ['Ali', 'Zeid'], ['Ali', 'Abdi']] as [$prenom, $nom]) {
+            Employe::factory()->create(['prenom' => $prenom, 'nom' => $nom, 'departement_id' => $this->departement->id, 'date_embauche' => '2026-01-05']);
+        }
+
+        Livewire::actingAs($this->compteManager)
+            ->test(Rapport::class)
+            ->assertSeeInOrder(['Ali Abdi', 'Ali Zeid', 'Moussa Demandeur', 'Zahra Abdi']);
+    }
+
     public function test_le_rapport_signale_les_jours_sans_pointage_et_ne_les_compte_pas_en_absence(): void
     {
         $this->enregistrerLesPointagesDuJour('2026-09-13');
@@ -373,12 +384,12 @@ class PresenceRapportTest extends TestCase
     {
         foreach (range(1, 30) as $numero) {
             Employe::factory()->create([
-                'prenom' => 'Agent', 'nom' => sprintf('Dupont%02d', $numero),
+                'prenom' => 'Nadia', 'nom' => sprintf('Dupont%02d', $numero),
                 'departement_id' => $this->departement->id, 'date_embauche' => '2026-01-05',
             ]);
         }
 
-        // 31 employés dans le département, dont Moussa Demandeur qui vient en premier par ordre alphabétique.
+        // 31 employés dans le département, dont Moussa Demandeur qui vient en premier par ordre alphabétique des prénoms.
         Livewire::actingAs($this->compteManager)
             ->test(Rapport::class)
             ->assertSee('Moussa Demandeur')

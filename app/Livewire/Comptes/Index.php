@@ -88,7 +88,10 @@ class Index extends Component
     {
         return [
             'nom' => 'name',
-            'employe' => Employe::select('nom')->whereColumn('employes.id', 'users.employe_id'),
+            'employe' => [
+                Employe::select('prenom')->whereColumn('employes.id', 'users.employe_id'),
+                Employe::select('nom')->whereColumn('employes.id', 'users.employe_id'),
+            ],
             'created_at' => 'created_at',
         ];
     }

@@ -118,7 +118,7 @@ class Personnel extends Component
 
         return view('livewire.conges.personnel', [
             'conges' => $conges,
-            'employes' => $utilisateur->employesSupervises()->where('actif', true)->orderBy('nom')->orderBy('prenom')->get(),
+            'employes' => $utilisateur->employesSupervises()->where('actif', true)->orderBy('prenom')->orderBy('nom')->get(),
             'employesTrouves' => $this->employesTrouves(),
             'employeChoisi' => $this->employeChoisi(),
             'types' => TypeConge::cases(),
@@ -138,7 +138,10 @@ class Personnel extends Component
     {
         return [
             'date_debut' => 'date_debut',
-            'employe' => Employe::select('nom')->whereColumn('employes.id', 'conges.employe_id'),
+            'employe' => [
+                Employe::select('prenom')->whereColumn('employes.id', 'conges.employe_id'),
+                Employe::select('nom')->whereColumn('employes.id', 'conges.employe_id'),
+            ],
             'type' => 'type',
             'nombre_jours' => 'nombre_jours',
             'statut' => 'statut',

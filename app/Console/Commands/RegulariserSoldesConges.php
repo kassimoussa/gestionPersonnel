@@ -41,7 +41,7 @@ class RegulariserSoldesConges extends Command
         $lignes = [];
         $regularises = 0;
 
-        Employe::query()->where('actif', true)->orderBy('nom')->orderBy('prenom')
+        Employe::query()->where('actif', true)->orderBy('prenom')->orderBy('nom')
             ->each(function (Employe $employe) use ($annee, $joursParMois, $simulation, &$lignes, &$regularises): void {
                 $mois = $this->moisACrediter($employe, $annee);
 

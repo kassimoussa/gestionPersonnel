@@ -58,8 +58,8 @@ class Departement extends Model
         return $this->hasMany(Employe::class)
             ->where('actif', true)
             ->when($this->responsable_id !== null, fn ($query) => $query->where('id', '!=', $this->responsable_id))
-            ->orderBy('nom')
-            ->orderBy('prenom');
+            ->orderBy('prenom')
+            ->orderBy('nom');
     }
 
     /**

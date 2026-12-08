@@ -17,7 +17,7 @@ class TriDesListesTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_la_liste_des_employes_est_triee_par_nom_par_defaut(): void
+    public function test_la_liste_des_employes_est_triee_par_prenom_par_defaut(): void
     {
         Employe::factory()->create(['nom' => 'Zaki', 'prenom' => 'Ali', 'matricule' => '1003']);
         Employe::factory()->create(['nom' => 'Bouh', 'prenom' => 'Ibado', 'matricule' => '1001']);
@@ -26,7 +26,7 @@ class TriDesListesTest extends TestCase
             ->test(EmployeIndex::class)
             ->assertSet('tri', 'nom')
             ->assertSet('sens', 'asc')
-            ->assertSeeInOrder(['Ibado Bouh', 'Ali Zaki']);
+            ->assertSeeInOrder(['Ali Zaki', 'Ibado Bouh']);
     }
 
     public function test_un_clic_trie_la_colonne_et_un_second_inverse_le_sens(): void

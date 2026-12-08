@@ -468,7 +468,7 @@ class Indicateurs
      */
     private function employesActifs(User $utilisateur): Builder
     {
-        return $utilisateur->employesSupervises()->where('actif', true)->orderBy('nom')->orderBy('prenom');
+        return $utilisateur->employesSupervises()->where('actif', true)->orderBy('prenom')->orderBy('nom');
     }
 
     /**

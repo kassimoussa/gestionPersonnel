@@ -71,8 +71,8 @@ class RapportPresence
                 }
             })
             ->with(['departement', 'antenne'])
-            ->orderBy('nom')
             ->orderBy('prenom')
+            ->orderBy('nom')
             ->get();
 
         $lignes = $this->generer($employes, $debut, $fin);

@@ -36,7 +36,7 @@ class Index extends Component
     {
         return view('livewire.departement.index', [
             'departements' => $this->appliquerTri(Departement::with(['responsable', 'parent'])->withCount('employes'))->get(),
-            'employesPossibles' => Employe::orderBy('nom')->get(),
+            'employesPossibles' => Employe::orderBy('prenom')->orderBy('nom')->get(),
             'parentsPossibles' => $this->parentsPossibles(),
             'types' => TypeDepartement::cases(),
             'typeChoisi' => TypeDepartement::tryFrom($this->type),
@@ -67,7 +67,10 @@ class Index extends Component
             'nom' => 'nom',
             'type' => 'type',
             'parent' => Departement::select('nom')->from('departements as parents')->whereColumn('parents.id', 'departements.parent_departement_id'),
-            'responsable' => Employe::select('nom')->whereColumn('employes.id', 'departements.responsable_id'),
+            'responsable' => [
+                Employe::select('prenom')->whereColumn('employes.id', 'departements.responsable_id'),
+                Employe::select('nom')->whereColumn('employes.id', 'departements.responsable_id'),
+            ],
             'employes' => 'employes_count',
         ];
     }

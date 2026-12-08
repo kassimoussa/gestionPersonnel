@@ -92,7 +92,7 @@ class PresenceRapportExcelTest extends TestCase
 
         $tous = $this->lignesDuClasseur(['du' => '2026-09-13', 'au' => '2026-09-16']);
         $this->assertSame(
-            ['Moussa Demandeur' => 'Antenne de Dikhil', 'Awa Siege' => 'Sans antenne'],
+            ['Awa Siege' => 'Sans antenne', 'Moussa Demandeur' => 'Antenne de Dikhil'],
             array_column(array_slice($tous, 1), 2, 0),
         );
 

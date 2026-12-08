@@ -42,7 +42,7 @@ class Index extends Component
             'peutModifier' => auth()->user()->can('modifier', Contrat::class),
             'peutSupprimer' => auth()->user()->can('supprimer', Contrat::class),
             'contrats' => $this->appliquerTri(Contrat::with('employe'))->get(),
-            'employes' => Employe::orderBy('nom')->get(),
+            'employes' => Employe::orderBy('prenom')->orderBy('nom')->get(),
             'employesTrouves' => $this->employesTrouves(),
             'employeChoisi' => $this->employeChoisi(),
         ]);
@@ -55,7 +55,10 @@ class Index extends Component
     {
         return [
             'date_debut' => 'date_debut',
-            'employe' => Employe::select('nom')->whereColumn('employes.id', 'contrats.employe_id'),
+            'employe' => [
+                Employe::select('prenom')->whereColumn('employes.id', 'contrats.employe_id'),
+                Employe::select('nom')->whereColumn('employes.id', 'contrats.employe_id'),
+            ],
             'type' => 'type',
             'date_fin' => 'date_fin',
             'salaire_base' => 'salaire_base',

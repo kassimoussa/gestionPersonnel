@@ -377,7 +377,7 @@ class Index extends Component
     protected function colonnesTriables(): array
     {
         return [
-            'nom' => ['nom', 'prenom'],
+            'nom' => ['prenom', 'nom'],
             'matricule' => 'matricule',
             'poste' => 'poste',
             'departement' => Departement::select('nom')->whereColumn('departements.id', 'employes.departement_id'),

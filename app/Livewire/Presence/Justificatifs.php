@@ -83,7 +83,7 @@ class Justificatifs extends Component
 
         return view('livewire.presence.justificatifs', [
             'justificatifs' => $justificatifs,
-            'employes' => $utilisateur->employesSupervises()->where('actif', true)->orderBy('nom')->orderBy('prenom')->get(),
+            'employes' => $utilisateur->employesSupervises()->where('actif', true)->orderBy('prenom')->orderBy('nom')->get(),
             'employesTrouves' => $this->employesTrouves(),
             'employeChoisi' => $this->employeChoisi(),
             'statuts' => StatutJustificatif::cases(),
@@ -97,7 +97,10 @@ class Justificatifs extends Component
     {
         return [
             'date' => 'date',
-            'employe' => Employe::select('nom')->whereColumn('employes.id', 'justificatifs_absence.employe_id'),
+            'employe' => [
+                Employe::select('prenom')->whereColumn('employes.id', 'justificatifs_absence.employe_id'),
+                Employe::select('nom')->whereColumn('employes.id', 'justificatifs_absence.employe_id'),
+            ],
             'statut' => 'statut',
         ];
     }

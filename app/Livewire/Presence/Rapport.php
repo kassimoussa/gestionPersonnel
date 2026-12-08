@@ -241,7 +241,7 @@ class Rapport extends Component
             'dispenses' => $user->employesSupervises()->where('actif', true)->where('dispense_pointage', true)
                 ->when($this->departement_id, fn ($q) => $q->where('departement_id', $this->departement_id))
                 ->when($this->antenne_id, fn ($q) => $q->where('antenne_id', $this->antenne_id))
-                ->orderBy('nom')->orderBy('prenom')->get(),
+                ->orderBy('prenom')->orderBy('nom')->get(),
             'estDg' => $user->estDg(),
             'lignes' => $paginateur->items(),
             'jours' => $jours,

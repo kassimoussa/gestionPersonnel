@@ -105,6 +105,6 @@ trait RechercheEmploye
             });
         }
 
-        return $requete->orderBy('nom')->orderBy('prenom')->limit($limite)->get();
+        return $requete->orderBy('prenom')->orderBy('nom')->limit($limite)->get();
     }
 }

@@ -87,7 +87,10 @@ class Historique extends Component
     {
         return [
             'periode' => ['annee', 'mois'],
-            'employe' => Employe::select('nom')->whereColumn('employes.id', 'fiches_paie.employe_id'),
+            'employe' => [
+                Employe::select('prenom')->whereColumn('employes.id', 'fiches_paie.employe_id'),
+                Employe::select('nom')->whereColumn('employes.id', 'fiches_paie.employe_id'),
+            ],
             'brut' => 'brut',
             'irpp' => 'irpp',
             'net' => 'net_a_payer',

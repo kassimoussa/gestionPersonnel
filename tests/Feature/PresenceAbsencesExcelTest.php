@@ -143,11 +143,11 @@ class PresenceAbsencesExcelTest extends TestCase
 
         $noms = fn (array $parametres) => array_column(array_slice($this->lignesDuClasseur($parametres), 1), 1);
 
-        $this->assertSame(['Moussa Demandeur', 'Awa Siege'], $noms($periode));
+        $this->assertSame(['Awa Siege', 'Moussa Demandeur'], $noms($periode));
         $this->assertSame(['Moussa Demandeur'], $noms([...$periode, 'antenne' => (string) $dikhil->id]));
         $this->assertSame(['Awa Siege'], $noms([...$periode, 'q' => 'awa']));
         // Le manager ne sort jamais de son périmètre, même en forçant un autre département.
-        $this->assertSame(['Moussa Demandeur', 'Awa Siege'], $noms([...$periode, 'departement' => (string) Departement::where('nom', 'Logistique')->value('id')]));
+        $this->assertSame(['Awa Siege', 'Moussa Demandeur'], $noms([...$periode, 'departement' => (string) Departement::where('nom', 'Logistique')->value('id')]));
         $this->assertSame('Antenne de Dikhil', $this->lignesDuClasseur([...$periode, 'antenne' => (string) $dikhil->id])[1][3]);
     }
 
