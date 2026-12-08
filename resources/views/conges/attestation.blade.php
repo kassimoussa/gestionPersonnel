@@ -29,9 +29,6 @@
         @if($employe?->poste)
             en qualité {{ $employe->prepositionDuPoste() }}<span class="nom">{{ $employe->poste }}</span>
         @endif
-        @if($employe?->departement)
-            ({{ $employe->departement->nom }})
-        @endif
         bénéficie de son {{ $conge->type->libelleAttestation() }}, et ce, à compter du
         <span class="nom">{{ $dateEnFrancais($conge->date_debut) }}</span>.
     </p>

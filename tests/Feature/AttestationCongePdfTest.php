@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Conge;
+use App\Models\Departement;
 use App\Models\Employe;
 use App\Models\ParametresApplication;
 use App\Services\Documents\ArabePourPdf;
@@ -35,7 +36,10 @@ class AttestationCongePdfTest extends TestCase
         ]);
 
         $this->conge = Conge::factory()
-            ->for(Employe::factory()->create(['prenom' => 'Ladane', 'nom' => 'Assoweh Elmi', 'sexe' => 'F', 'poste' => 'Coordinatrice']))
+            ->for(Employe::factory()->create([
+                'prenom' => 'Ladane', 'nom' => 'Assoweh Elmi', 'sexe' => 'F', 'poste' => 'Coordinatrice',
+                'departement_id' => Departement::factory()->create(['nom' => 'Direction Emploi'])->id,
+            ]))
             ->attestationASigner()
             ->create([
                 'date_debut' => '2026-11-08', 'date_fin' => '2026-11-12', 'nombre_jours' => 5,
@@ -134,6 +138,15 @@ class AttestationCongePdfTest extends TestCase
         $this->assertStringContainsString('data:image/png;base64,', $html);
         $this->assertStringNotContainsString('data:image/svg+xml', $html);
         $this->assertStringNotContainsString('class="marque"', $html);
+    }
+
+    public function test_l_unite_de_l_agent_n_est_pas_rappelee_entre_parentheses_apres_son_poste(): void
+    {
+        $html = $this->htmlDeLAttestation();
+
+        $this->assertStringContainsString('Coordinatrice', $html);
+        $this->assertStringNotContainsString('Direction Emploi', $html);
+        $this->assertStringNotContainsString('(Direction', $html);
     }
 
     public function test_la_reference_et_la_date_sont_reprises_en_arabe(): void
