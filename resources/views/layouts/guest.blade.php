@@ -34,8 +34,8 @@
                 </div>
             </div>
 
-            <div class="panneau-marque relative hidden flex-1 lg:flex lg:flex-col lg:justify-end" aria-hidden="true">
-                <div class="p-12 text-white xl:p-16">
+            <div class="panneau-marque relative hidden flex-1 lg:flex lg:flex-col lg:justify-center" aria-hidden="true">
+                <div class="p-12 pb-32 pl-24 text-white xl:p-16 xl:pb-36 xl:pl-32">
                     <x-application-logo taille="xl" class="drop-shadow-lg" />
                     <p class="mt-8 max-w-md text-3xl font-semibold leading-tight tracking-tight">{{ $parametres->titreConnexion() }}</p>
                     <p class="mt-4 max-w-md text-base text-white/80">{{ $parametres->texteConnexion() }}</p>

@@ -125,7 +125,18 @@
     @endif
 
     @if($joursSansDonnees !== [])
-        <div class="message-attention">
+        {{-- Fermée, l'alerte le reste dans ce navigateur tant que la liste des jours ne change pas (clé = les jours). --}}
+        <div class="message-attention relative pe-10"
+             x-data="{
+                 cle: @js('alerte-jours-sans-pointage:'.md5(collect($joursSansDonnees)->map(fn ($jour) => $jour->toDateString())->join(','))),
+                 ferme: false,
+                 init() { try { this.ferme = localStorage.getItem(this.cle) === '1'; } catch (e) {} },
+                 fermer() { this.ferme = true; try { localStorage.setItem(this.cle, '1'); } catch (e) {} },
+             }"
+             x-show="! ferme">
+            <button type="button" x-on:click="fermer()" class="absolute end-2 top-2 rounded p-1 opacity-70 transition hover:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-attention" aria-label="Fermer cette alerte" title="Fermer cette alerte">
+                <x-icone nom="x-mark" class="h-4 w-4" />
+            </button>
             <p class="font-medium">
                 {{ count($joursSansDonnees) }} {{ count($joursSansDonnees) > 1 ? 'jours ouvrés sans pointage importé' : 'jour ouvré sans pointage importé' }} de la pointeuse :
                 {{ collect($joursSansDonnees)->take(10)->map(fn ($jour) => $jour->format('d/m/Y'))->join(', ') }}{{ count($joursSansDonnees) > 10 ? '…' : '' }}.

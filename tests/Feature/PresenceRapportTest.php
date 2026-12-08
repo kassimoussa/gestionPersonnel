@@ -226,11 +226,13 @@ class PresenceRapportTest extends TestCase
             ->set('date_debut', '2026-09-13')
             ->set('date_fin', '2026-09-16')
             ->assertSee('ne sont pas comptés en absence')
+            ->assertSee('Fermer cette alerte')
             ->assertSee('14/09/2026')
             ->assertSee('15/09/2026')
             ->assertSee('Aucune donnée (aucun pointage importé ce jour-là)')
             ->set('date_fin', '2026-09-13')
-            ->assertDontSee('ne sont pas comptés en absence');
+            ->assertDontSee('ne sont pas comptés en absence')
+            ->assertDontSee('Fermer cette alerte');
     }
 
     public function test_la_synthese_donne_le_taux_de_presence_et_les_totaux_de_la_periode(): void
