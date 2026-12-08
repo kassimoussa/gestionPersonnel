@@ -8,7 +8,10 @@
 FROM composer:2 AS vendor
 WORKDIR /app
 COPY composer.json composer.lock ./
-RUN composer install --no-dev --no-interaction --no-progress --prefer-dist \
+# Le cache de Composer survit aux constructions, même interrompues : sur une connexion lente vers GitHub, chaque
+# nouvel essai ne télécharge que les paquets qui manquent encore.
+RUN --mount=type=cache,target=/tmp/composer-cache,sharing=locked \
+    COMPOSER_CACHE_DIR=/tmp/composer-cache composer install --no-dev --no-interaction --no-progress --prefer-dist \
     --no-scripts --no-autoloader --ignore-platform-reqs
 
 # --- Assets Vite/Tailwind (Tailwind lit les vues du framework et de l'app) ---
