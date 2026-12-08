@@ -23,6 +23,7 @@ use App\Livewire\Employe\Index as EmployeIndex;
 use App\Livewire\Organigramme\Index as OrganigrammeIndex;
 use App\Livewire\Paie\Generation as PaieGeneration;
 use App\Livewire\Paie\Historique as PaieHistorique;
+use App\Livewire\Parametres\Connexions as ParametresConnexions;
 use App\Livewire\Parametres\Index as ParametresIndex;
 use App\Livewire\Parametres\JoursFeries as ParametresJoursFeries;
 use App\Livewire\Presence\Import as PresenceImport;
@@ -71,6 +72,7 @@ Route::middleware(['auth', 'verified', 'compte.actif'])->group(function () {
     Route::get('/paie/bulletins/{fiche}/pdf', BulletinPaiePdfController::class)->name('paie.bulletin');
     Route::get('/parametres', ParametresIndex::class)->name('parametres.index');
     Route::get('/parametres/jours-feries', ParametresJoursFeries::class)->name('parametres.jours-feries');
+    Route::get('/parametres/connexions', ParametresConnexions::class)->name('parametres.connexions');
     Route::get('/comptes', ComptesIndex::class)->name('comptes.index');
 });
 

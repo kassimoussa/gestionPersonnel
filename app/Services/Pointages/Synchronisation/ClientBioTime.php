@@ -28,6 +28,15 @@ class ClientBioTime implements SourcePointeuse
     /** Garde-fou contre une pagination qui ne finirait pas. */
     private const PAGES_MAXIMUM = 200;
 
+    /**
+     * Le jeton est gardé en cache : il faut l'oublier quand le compte ou l'adresse change, sinon l'ancien reste en
+     * usage jusqu'à son expiration.
+     */
+    public static function oublierLeJeton(): void
+    {
+        Cache::forget(self::CLE_JETON);
+    }
+
     public function pointagesEntre(CarbonImmutable $debut, CarbonImmutable $fin): array
     {
         $this->verifierLaConfiguration();
@@ -138,7 +147,7 @@ class ClientBioTime implements SourcePointeuse
             ]);
 
             if ($reponse->clientError()) {
-                throw new ErreurPointeuse('Le logiciel de la pointeuse a refusé les identifiants de connexion : vérifiez POINTEUSE_UTILISATEUR et POINTEUSE_MOT_DE_PASSE.');
+                throw new ErreurPointeuse('Le logiciel de la pointeuse a refusé les identifiants de connexion : vérifiez le compte et le mot de passe (Paramètres, Connexions).');
             }
 
             if ($reponse->failed()) {
@@ -167,7 +176,7 @@ class ClientBioTime implements SourcePointeuse
     {
         foreach (['url', 'utilisateur', 'mot_de_passe'] as $cle) {
             if (blank($this->configuration($cle))) {
-                throw new ErreurPointeuse("La synchronisation de la pointeuse n'est pas configurée (adresse, utilisateur et mot de passe : voir POINTEUSE_URL dans le fichier .env).");
+                throw new ErreurPointeuse("La synchronisation de la pointeuse n'est pas configurée (adresse, utilisateur et mot de passe : écran Connexions des paramètres, ou POINTEUSE_URL dans le fichier .env).");
             }
         }
     }

@@ -22,8 +22,13 @@ abstract class TestCase extends BaseTestCase
         parent::setUp();
 
         // Les tests ne dépendent pas de l'environnement du conteneur : la synchronisation de la pointeuse est
-        // désactivée, et les tests qui la concernent l'activent eux-mêmes.
-        config(['pointeuse.synchronisation.active' => false]);
+        // désactivée et sans adresse ni compte, et les tests qui la concernent les renseignent eux-mêmes.
+        config([
+            'pointeuse.synchronisation.active' => false,
+            'pointeuse.synchronisation.url' => null,
+            'pointeuse.synchronisation.utilisateur' => null,
+            'pointeuse.synchronisation.mot_de_passe' => null,
+        ]);
     }
 
     /**

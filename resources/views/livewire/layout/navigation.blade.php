@@ -84,6 +84,9 @@ new class extends Component
                 <x-lien-sidebar :href="route('parametres.index')" :actif="request()->routeIs('parametres.index')" icone="cog-6-tooth">Paramètres</x-lien-sidebar>
                 <x-lien-sidebar :href="route('parametres.jours-feries')" :actif="request()->routeIs('parametres.jours-feries')" icone="calendar-days">Jours fériés</x-lien-sidebar>
             @endif
+            @if($utilisateur->estAdmin())
+                <x-lien-sidebar :href="route('parametres.connexions')" :actif="request()->routeIs('parametres.connexions')" icone="share">Connexions</x-lien-sidebar>
+            @endif
         @endif
     </div>
 

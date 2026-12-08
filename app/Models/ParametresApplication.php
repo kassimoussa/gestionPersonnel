@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Storage;
  * Paramètres de l'application : une seule ligne (id = 1), modifiable par l'administrateur.
  * Identité (nom, logo, couleurs, écran de connexion), organisation (Direction générale),
  * temps de travail et congés, identité de l'entreprise et mentions imprimées sur les PDF.
+ * Connexions : pointeuse (ZKBio Time) et messagerie (SMTP), dont les mots de passe sont chiffrés.
  * Les réglages laissés vides retombent sur config/personnel.php.
  */
 class ParametresApplication extends Model
@@ -46,10 +47,23 @@ class ParametresApplication extends Model
         'jours_weekend', 'heure_debut_travail', 'tolerance_retard_minutes', 'jours_conge_par_mois',
         'pied_page_documents', 'entete_documents', 'entete_documents_ar', 'signataire_nom', 'signataire_fonction',
         'signataire_fonction_ar',
+        'pointeuse_active', 'pointeuse_url', 'pointeuse_utilisateur', 'pointeuse_mot_de_passe', 'pointeuse_verifier_ssl',
+        'courriel_serveur', 'courriel_port', 'courriel_utilisateur', 'courriel_mot_de_passe',
+        'courriel_expediteur_adresse', 'courriel_expediteur_nom',
     ];
 
+    /** Les mots de passe des connexions ne sortent jamais du modèle (sérialisation, journaux, vues). */
+    protected $hidden = ['pointeuse_mot_de_passe', 'courriel_mot_de_passe'];
+
+    /**
+     * « pointeuse_active » et « pointeuse_verifier_ssl » ne sont pas castés en booléens : vides, ils laissent
+     * la main au fichier .env, ce qu'un cast confondrait avec « faux ».
+     */
     protected $casts = [
         'inscription_ouverte' => 'boolean',
+        'pointeuse_mot_de_passe' => 'encrypted',
+        'courriel_mot_de_passe' => 'encrypted',
+        'courriel_port' => 'integer',
         'jours_weekend' => 'array',
         'tolerance_retard_minutes' => 'integer',
         'jours_conge_par_mois' => 'decimal:2',

@@ -62,6 +62,8 @@ compte et sont gérés par le service du personnel.
   coordonnées et en-tête des documents (avec sa traduction arabe), signataire, Direction générale, temps de travail
   (weekend, heure de début, tolérance de retard, jours de congé par mois) et ouverture de
   l'inscription publique (fermée par défaut).
+- **Connexions** (administrateur) : pointeuse ZKBio Time et messagerie SMTP, avec un test de chaque connexion.
+  Ces réglages priment sur le fichier `.env`, dont les mots de passe n'ont plus à être modifiés sur le serveur.
 
 ## Technologies
 

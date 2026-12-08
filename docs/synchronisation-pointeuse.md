@@ -25,20 +25,25 @@ Le départ d'une journée en cours est provisoire : c'est le dernier badge lu ju
 
 1. Obtenir du client : l'adresse du logiciel (`http://adresse:port`), un **compte en lecture seule** pour
    l'API, et vérifier que le serveur est joignable depuis celui de l'application (même réseau, ou VPN).
-2. Renseigner le fichier `.env` :
+2. Se connecter en administrateur, ouvrir *Administration → Connexions* et renseigner la pointeuse : adresse du
+   logiciel (`http://192.168.0.28:8081`), compte et mot de passe, puis activer la synchronisation. Le bouton
+   **Tester la connexion** essaie les valeurs saisies, sans rien enregistrer ; le mot de passe est chiffré en base
+   et ne s'affiche plus. Ces réglages s'appliquent à la minute suivante, sans redémarrage.
+
+   (`Vérifier le certificat HTTPS` se décoche seulement pour un serveur interne en https au certificat auto-signé.)
+
+   Le fichier `.env` reste la valeur de départ : un réglage non renseigné dans l'écran retombe sur lui.
 
    ```
    POINTEUSE_SYNCHRO_ACTIVE=true
    POINTEUSE_URL=http://192.168.0.28:8081
-   OU 
-   POINTEUSE_URL=http://192.168.0.160:7496
    POINTEUSE_UTILISATEUR=lecture
    POINTEUSE_MOT_DE_PASSE=...
+   POINTEUSE_VERIFIER_SSL=true
    ```
 
-   (`POINTEUSE_VERIFIER_SSL=false` seulement pour un serveur interne au certificat auto-signé.) Puis
-   `docker compose up -d --force-recreate app scheduler` pour prendre en compte le fichier.
-3. **Tester la connexion** avant d'attendre la minute suivante, sans rien enregistrer :
+   Après une modification du fichier `.env`, `docker compose up -d --force-recreate app scheduler` la prend en compte.
+3. En ligne de commande, **tester la connexion** avec les réglages en service, sans rien enregistrer :
 
    ```
    docker compose exec app php artisan pointeuse:tester-connexion
