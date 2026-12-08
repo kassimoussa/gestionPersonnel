@@ -26,7 +26,7 @@
     <p>
         Je soussigné <span class="nom">{{ $signataire }}</span>, {{ $parametres->signataireFonction() }} de {{ $parametres->nomPourDocumentsAvecArticle() }}, certifie que
         {{ $civilite ? $civilite.' ' : '' }}<span class="nom">{{ mb_strtoupper($employe->nomComplet()) }}</span>
-        est employé{{ $accord }} à {{ $parametres->nomPourDocumentsAvecArticle() }}@if($employe->poste) en qualité {{ $employe->prepositionDuPoste() }}<span class="nom">{{ $employe->poste }}</span>@endif@if($employe->departement) ({{ $employe->departement->nom }})@endif@if($employe->date_embauche) depuis le <span class="nom">{{ $dateEnFrancais($employe->date_embauche) }}</span>@endif.
+        est employé{{ $accord }} à {{ $parametres->nomPourDocumentsAvecArticle() }}@if($employe->poste) en qualité {{ $employe->prepositionDuPoste() }}<span class="nom">{{ $employe->poste }}</span>@endif@if($employe->date_embauche) depuis le <span class="nom">{{ $dateEnFrancais($employe->date_embauche) }}</span>@endif.
     </p>
 
     <p>Cette attestation est établie pour servir et valoir ce que de droit.</p>

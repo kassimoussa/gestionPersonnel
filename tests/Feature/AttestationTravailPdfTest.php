@@ -70,7 +70,6 @@ class AttestationTravailPdfTest extends TestCase
             e("employée à l'ANEFIP"),
             'en qualité de',
             e("Coordinatrice de l'antenne régionale d'ALI-SABIEH"),
-            '(Direction Emploi)',
             'depuis le',
             '04 Mars 2019',
             'Cette attestation est établie pour servir et valoir ce que de droit.',
@@ -79,6 +78,9 @@ class AttestationTravailPdfTest extends TestCase
         }
 
         $this->assertStringNotContainsString('atteste que', $html);
+        // L'unité de l'agent n'est pas rappelée entre parenthèses après son poste.
+        $this->assertStringNotContainsString('Direction Emploi', $html);
+        $this->assertStringNotContainsString('(Direction', $html);
     }
 
     public function test_la_reference_et_la_date_sont_celles_de_la_delivrance(): void
