@@ -9,6 +9,7 @@ use App\Models\Conge;
 use App\Models\Employe;
 use App\Models\EvenementEmploye;
 use App\Models\JustificatifAbsence;
+use App\Models\PassagePointeuse;
 use App\Models\Pointage;
 use App\Models\User;
 use App\Services\CalculJoursOuvres;
@@ -229,6 +230,7 @@ class RapportPresence
         return [
             'statut' => $cellule['statut'],
             'pointage' => $cellule['pointage'],
+            'passages' => $this->passagesDuJour($employe, $jour),
             'justificatif' => JustificatifAbsence::query()
                 ->where('employe_id', $employe->id)
                 ->whereDate('date', $jour->toDateString())
@@ -241,6 +243,41 @@ class RapportPresence
                 ->whereDate('date_fin', '>=', $jour->toDateString())
                 ->first(),
         ];
+    }
+
+    /**
+     * Les badgeages de la journée, dans l'ordre, pour la fenêtre de détail. Un double badgeage (deux passages à moins
+     * de l'écart minimal) ne compte qu'une fois. Avec exactement quatre badgeages, ils se lisent comme une journée
+     * complète : arrivée, départ en pause, retour de pause, départ ; sinon seules les heures sont données.
+     *
+     * @return list<array{heure: string, libelle: ?string}>
+     */
+    public function passagesDuJour(Employe $employe, CarbonImmutable $jour): array
+    {
+        $ecart = (int) config('pointeuse.synchronisation.ecart_minimal_minutes', 10);
+        $retenus = [];
+
+        $passages = PassagePointeuse::query()
+            ->where('employe_id', $employe->id)
+            ->whereBetween('moment', [$jour->startOfDay(), $jour->endOfDay()])
+            ->orderBy('moment')
+            ->get();
+
+        foreach ($passages as $passage) {
+            $precedent = $retenus === [] ? null : $retenus[array_key_last($retenus)];
+
+            if ($precedent === null || $passage->moment->diffInMinutes($precedent, true) >= $ecart) {
+                $retenus[] = $passage->moment;
+            }
+        }
+
+        $libelles = count($retenus) === 4 ? ['Arrivée', 'Départ en pause', 'Retour de pause', 'Départ'] : [];
+
+        return array_map(
+            fn ($moment, int $rang) => ['heure' => $moment->format('H:i'), 'libelle' => $libelles[$rang] ?? null],
+            $retenus,
+            array_keys($retenus),
+        );
     }
 
     /**

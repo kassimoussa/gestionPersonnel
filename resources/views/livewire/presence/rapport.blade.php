@@ -211,6 +211,23 @@
                                 </dd>
                             </div>
                         @endif
+                        @if($detailCellule['passages'] !== [])
+                            <div>
+                                <dt class="text-xs font-medium text-tertiaire">Badgeages de la pointeuse</dt>
+                                <dd class="mt-1">
+                                    <ul class="space-y-0.5 text-ink">
+                                        @foreach($detailCellule['passages'] as $passage)
+                                            <li class="flex items-baseline gap-2">
+                                                <span class="font-semibold tabular-nums">{{ $passage['heure'] }}</span>
+                                                @if($passage['libelle'])
+                                                    <span class="sous-ligne">{{ $passage['libelle'] }}</span>
+                                                @endif
+                                            </li>
+                                        @endforeach
+                                    </ul>
+                                </dd>
+                            </div>
+                        @endif
                         @if($detailCellule['conge'])
                             <div>
                                 <dt class="text-xs font-medium text-tertiaire">Congé approuvé</dt>

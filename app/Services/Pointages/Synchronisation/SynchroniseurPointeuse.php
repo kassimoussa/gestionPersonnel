@@ -5,6 +5,7 @@ namespace App\Services\Pointages\Synchronisation;
 use App\Enums\TypeEvenementPointeuse;
 use App\Models\Employe;
 use App\Models\SynchronisationPointeuse;
+use App\Services\Pointages\EnregistreurDePassages;
 use App\Services\Pointages\ImportateurPointages;
 use App\Services\Pointages\LignePointeuse;
 use App\Services\Pointages\ResultatLecture;
@@ -21,6 +22,7 @@ class SynchroniseurPointeuse
     public function __construct(
         private SourcePointeuse $source,
         private ImportateurPointages $importateur,
+        private EnregistreurDePassages $passages,
     ) {}
 
     /**
@@ -38,6 +40,8 @@ class SynchroniseurPointeuse
 
             return new ResultatSynchronisation(erreur: $erreur->getMessage());
         }
+
+        $this->passages->enregistrer($passages);
 
         $matricules = array_values(array_unique(array_map(fn (PointageBrut $passage) => $passage->matricule, $passages)));
         $connus = $matricules === []

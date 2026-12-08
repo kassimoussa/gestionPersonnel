@@ -8,6 +8,7 @@ use App\Livewire\Presence\Saisie;
 use App\Models\Departement;
 use App\Models\Employe;
 use App\Models\JustificatifAbsence;
+use App\Models\PassagePointeuse;
 use App\Models\Pointage;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -63,6 +64,92 @@ class PresenceRapportCellulesTest extends TestCase
             ->assertSee(route('presence.saisie', ['employe' => $this->employe->id, 'date' => '2026-09-14']))
             ->assertSee('Enregistrer une justification')
             ->assertSee(route('presence.justificatifs', ['employe' => $this->employe->id, 'date' => '2026-09-14']));
+    }
+
+    /**
+     * Les textes apparaissent dans la page, chacun après le précédent (assertSeeInOrder de Livewire ne retrouve pas
+     * les libellés accentués).
+     *
+     * @param  list<string>  $textes
+     */
+    private function assertDansLOrdre(string $html, array $textes): void
+    {
+        $position = 0;
+
+        foreach ($textes as $texte) {
+            $trouve = mb_strpos($html, $texte, $position);
+            $this->assertNotFalse($trouve, "« {$texte} » absent, ou avant le texte précédent.");
+            $position = $trouve + mb_strlen($texte);
+        }
+    }
+
+    /**
+     * @param  list<string>  $heures
+     */
+    private function passer(array $heures, string $date = '2026-09-13'): void
+    {
+        foreach ($heures as $heure) {
+            PassagePointeuse::factory()->for($this->employe)->create(['moment' => "{$date} {$heure}"]);
+        }
+    }
+
+    public function test_le_detail_donne_les_quatre_badgeages_de_la_journee_avec_leur_libelle(): void
+    {
+        $this->passer(['07:58:00', '12:02:00', '13:05:00', '17:31:00']);
+
+        $composant = Livewire::actingAs($this->compteManager)
+            ->test(Rapport::class)
+            ->call('ouvrirCellule', $this->employe->id, '2026-09-13');
+
+        $this->assertDansLOrdre($composant->html(), ['Badgeages de la pointeuse', '07:58', 'Arrivée', '12:02', 'Départ en pause', '13:05', 'Retour de pause', '17:31', 'Départ']);
+    }
+
+    public function test_sans_quatre_badgeages_le_detail_donne_les_heures_sans_libelle(): void
+    {
+        $this->passer(['07:58:00', '12:02:00', '17:31:00']);
+
+        Livewire::actingAs($this->compteManager)
+            ->test(Rapport::class)
+            ->call('ouvrirCellule', $this->employe->id, '2026-09-13')
+            ->assertSeeInOrder(['Badgeages de la pointeuse', '07:58', '12:02', '17:31'])
+            ->assertDontSee('Départ en pause')
+            ->assertDontSee('Retour de pause');
+    }
+
+    public function test_un_double_badgeage_ne_compte_qu_une_fois_et_garde_les_libelles(): void
+    {
+        // 07:58:10 et 07:58:40 : le même badgeage, pris deux fois. Il reste bien quatre moments distincts.
+        $this->passer(['07:58:10', '07:58:40', '12:02:00', '13:05:00', '17:31:00']);
+
+        $html = Livewire::actingAs($this->compteManager)
+            ->test(Rapport::class)
+            ->call('ouvrirCellule', $this->employe->id, '2026-09-13')
+            ->html();
+
+        $this->assertDansLOrdre($html, ['Badgeages de la pointeuse', '07:58', 'Arrivée', '12:02', 'Départ en pause', '13:05', 'Retour de pause', '17:31', 'Départ']);
+        $this->assertSame(1, substr_count($html, '07:58'));
+    }
+
+    public function test_le_detail_ne_montre_que_les_badgeages_du_jour_et_de_l_employe_choisis(): void
+    {
+        $this->passer(['07:58:00'], '2026-09-13');
+        $this->passer(['06:41:00'], '2026-09-14');
+        PassagePointeuse::factory()->for($this->autreEmploye)->create(['moment' => '2026-09-13 06:12:00']);
+
+        Livewire::actingAs($this->compteManager)
+            ->test(Rapport::class)
+            ->call('ouvrirCellule', $this->employe->id, '2026-09-13')
+            ->assertSee('07:58')
+            ->assertDontSee('06:41')
+            ->assertDontSee('06:12');
+    }
+
+    public function test_sans_badgeage_enregistre_le_detail_n_affiche_pas_la_liste(): void
+    {
+        Livewire::actingAs($this->compteManager)
+            ->test(Rapport::class)
+            ->call('ouvrirCellule', $this->employe->id, '2026-09-13')
+            ->assertDontSee('Badgeages de la pointeuse');
     }
 
     public function test_le_detail_d_un_jour_present_donne_les_heures_et_n_offre_pas_de_justification(): void

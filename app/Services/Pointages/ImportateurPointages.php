@@ -8,6 +8,8 @@ use App\Models\Employe;
 use App\Models\ImportPointages;
 use App\Models\Pointage;
 use App\Models\User;
+use App\Services\Pointages\Synchronisation\PointageBrut;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -29,7 +31,7 @@ use Illuminate\Support\Facades\DB;
  */
 class ImportateurPointages
 {
-    public function __construct(private LecteurCsvPointeuse $lecteur) {}
+    public function __construct(private LecteurCsvPointeuse $lecteur, private EnregistreurDePassages $passages) {}
 
     public function importer(string $chemin, string $nomFichier, User $importePar): ResultatImport
     {
@@ -92,6 +94,15 @@ class ImportateurPointages
                     'nom_fichier' => $nomSource,
                     'importe_par_id' => $importePar?->id,
                 ]);
+
+            // Tous les passages du fichier sont gardés, pas seulement l'arrivée et le départ de chaque journée. La
+            // synchronisation, elle, enregistre les siens avant d'appeler ici : elle voit tous les passages du jour.
+            if (! $synchronisation) {
+                $this->passages->enregistrer(array_map(
+                    fn (LignePointeuse $ligne) => new PointageBrut($ligne->matricule, CarbonImmutable::parse($ligne->date.' '.$ligne->heure)),
+                    $lecture->lignes,
+                ));
+            }
 
             foreach ($journees as $journee) {
                 /** @var Employe $employe */

@@ -12,11 +12,15 @@ pointage dans l'application est d'une minute. Elle est **désactivée par défau
 2. Par employé et par jour : le **premier passage est l'arrivée**, le **dernier est le départ**, à condition
    d'être à plus de 10 minutes du premier (un double badgeage n'est pas un départ). Le sens « entrée / sortie »
    du badge est ignoré : ces machines le renseignent mal.
-3. La fusion ne touche que ce qui change : relire la même journée ne modifie rien. Un pointage **saisi à la
+3. **Chaque passage lu est conservé**, pause comprise, un seul exemplaire par employé et par instant : relire la
+   journée chaque minute n'en ajoute pas. Le détail d'une journée du rapport de présence les affiche (arrivée,
+   départ en pause, retour de pause, départ quand il y en a quatre). Les passages lus avant la mise en place de
+   cette conservation ne sont pas retrouvables : seuls l'arrivée et le départ de ces journées sont repris.
+4. La fusion ne touche que ce qui change : relire la même journée ne modifie rien. Un pointage **saisi à la
    main** fait toujours foi. Les matricules inconnus de l'application sont mis de côté et signalés.
-4. Les pointages de la synchronisation sont regroupés dans **un seul enregistrement par jour** dans l'historique
+5. Les pointages de la synchronisation sont regroupés dans **un seul enregistrement par jour** dans l'historique
    de l'écran *Présence → Import pointeuse* (colonne « Importé par : Automatique »).
-5. Chaque nuit à 2 h 30, les **3 derniers jours** sont relus : ils récupèrent les pointages arrivés en retard
+6. Chaque nuit à 2 h 30, les **3 derniers jours** sont relus : ils récupèrent les pointages arrivés en retard
    (machine restée un moment hors réseau).
 
 Le départ d'une journée en cours est provisoire : c'est le dernier badge lu jusque-là.

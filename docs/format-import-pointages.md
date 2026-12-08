@@ -72,6 +72,11 @@ B014;2026-09-14;17:00;sortie
 - Les événements d'un même employé et d'un même jour sont regroupés en **un seul pointage** :
   `heure_arrivee` = première entrée de la journée, `heure_depart` = dernière sortie.
   Dans l'exemple, A001 obtient un pointage 07:58 → 17:31 pour le 14/09/2026.
+- **Tous les passages sont gardés**, pas seulement l'arrivée et le départ : chaque ligne reconnue
+  est aussi enregistrée comme un passage de badge (un par employé et par instant, jamais en double,
+  même si le fichier est réimporté). Le détail d'une journée du rapport de présence les liste :
+  avec exactement quatre badgeages (deux passages à moins de 10 minutes n'en font qu'un), ils se lisent
+  arrivée, départ en pause, retour de pause, départ ; sinon seules les heures sont données.
 - Une ligne dont le matricule ne correspond à aucun employé est **ignorée et journalisée**
   en erreur ; le reste du fichier est importé normalement.
 - Une ligne mal formée (date, heure ou type invalide, matricule vide) est ignorée et
